@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Golden-output verification for model v4.
+
+Copies this repo to a temp dir, drops in a frozen input snapshot, runs
+models/model_v4.py, and compares model_v4_out.json against an expected
+output file key by key. Exit 0 means every shared key is identical.
+
+Usage:
+  python .cursor/skills/verify-nhl-prediction/verify_golden.py \
+      --snapshot <dir with data/ + model_v2_out.json + club_stats_raw.json> \
+      --expected <path to expected model_v4_out.json>
+"""
+
+import argparse
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--snapshot", required=True)
+    ap.add_argument("--expected", required=True)
+    args = ap.parse_args()
+    snap = pathlib.Path(args.snapshot)
+    expected = json.loads(pathlib.Path(args.expected).read_text())
+
+    with tempfile.TemporaryDirectory() as tmp:
+        work = pathlib.Path(tmp) / "repo"
+        shutil.copytree(
+            ROOT, work, ignore=shutil.ignore_patterns(".git", "data", "__pycache__")
+        )
+        shutil.copytree(snap / "data", work / "data")
+        for name in ("model_v2_out.json", "club_stats_raw.json"):
+            shutil.copy(snap / name, work / name)
+        run = subprocess.run(
+            [sys.executable, "models/model_v4.py"],
+            cwd=work,
+            capture_output=True,
+            text=True,
+        )
+        if run.returncode != 0:
+            print(run.stdout[-2000:])
+            print(run.stderr[-2000:], file=sys.stderr)
+            return 1
+        got = json.loads((work / "model_v4_out.json").read_text())
+
+    diffs = [k for k in sorted(set(got) & set(expected)) if got[k] != expected[k]]
+    only_new = sorted(set(got) - set(expected))
+    only_old = sorted(set(expected) - set(got))
+    for k in sorted(set(got) & set(expected)):
+        print(k, "DIFF" if k in diffs else "SAME")
+    if only_new:
+        print("keys only in new output:", only_new)
+    if only_old:
+        print("keys only in expected output:", only_old)
+    if diffs:
+        print("FAIL:", diffs)
+        return 1
+    print("PASS: all shared keys identical")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
