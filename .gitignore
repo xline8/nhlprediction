@@ -1,13 +1,14 @@
 __pycache__/
-*.pyc
+*.py[cod]
 *.log
 *.bak-*
 .env
-# Raw NHL API pulls and generated outputs stay local. The pull scripts rebuild them.
+.venv/
+
+# Raw NHL API pulls and generated outputs stay local.
+# The scripts in scripts/ rebuild everything under data/.
+data/
 *_raw.json
 schedule_*.json
 model_out.json
 model_v*_out.json
-data/*.csv
-data/*.json
-data/boxscore_raw/

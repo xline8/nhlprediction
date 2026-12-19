@@ -1,0 +1,17 @@
+[project]
+name = "nhl-prediction"
+version = "4.0.0"
+description = "NHL game pricing model: Poisson ratings, Elo blend, rolling calibration, trailing shots-on-goal layer"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "scipy",
+    "httpx",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]

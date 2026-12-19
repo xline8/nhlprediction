@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-pull_goalies_starter.py — Backfill boxscore NHL untuk semua laga di games_all.csv.
+pull_goalies_starter.py: Backfill boxscore NHL untuk semua laga di games_all.csv.
 
 Tujuan (langkah lanjutan WOW siklus 1 loop belajar, disetujui user 2026-11-13):
   - Untuk tiap game_id di data/games_all.csv, tarik
@@ -14,23 +14,24 @@ Tujuan (langkah lanjutan WOW siklus 1 loop belajar, disetujui user 2026-11-13):
     splits per kekuatan (even-strength / power-play / shorthanded) bila ada.
 
 Jalankan dari root repo:
-  python data/pull_goalies_starter.py
+  python scripts/pull_goalies_starter.py
 Proxy opsional lewat environment variable HTTPS_PROXY.
 """
+
 import csv
 import json
 import os
-import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-RAW_DIR = os.path.join(HERE, "boxscore_raw")
-GAMES_CSV = os.path.join(HERE, "games_all.csv")
-OUT_CSV = os.path.join(HERE, "goalies_starter.csv")
-API = "https://api-web.nhle.com/v1/gamecenter/{gid}/boxscore"
+import httpx
 
-import httpx  # noqa: E402
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, "data")
+RAW_DIR = os.path.join(DATA, "boxscore_raw")
+GAMES_CSV = os.path.join(DATA, "games_all.csv")
+OUT_CSV = os.path.join(DATA, "goalies_starter.csv")
+API = "https://api-web.nhle.com/v1/gamecenter/{gid}/boxscore"
 
 PROXY = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
 HEADERS = {"User-Agent": "Mozilla/5.0"}
@@ -58,7 +59,7 @@ def fetch_one(gid):
 
 
 STRENGTH_KEYS = {
-    "evenStrengthShotsAgainst": "es",   # string "saves/shotsAgainst"
+    "evenStrengthShotsAgainst": "es",  # string "saves/shotsAgainst"
     "evenStrengthGoalsAgainst": "es_ga",
     "powerPlayShotsAgainst": "pp",
     "powerPlayGoalsAgainst": "pp_ga",
@@ -122,11 +123,31 @@ def extract():
                         row[dst + "_saves"] = sv
                         row[dst + "_sa"] = sa
                 rows.append(row)
-    fields = ["game_id", "season", "date_utc", "side", "team_abbrev",
-              "player_id", "name", "starter", "toi", "shots_against",
-              "saves", "goals_against", "save_pctg", "decision",
-              "es_saves", "es_sa", "es_ga", "pp_saves", "pp_sa", "pp_ga",
-              "sh_saves", "sh_sa", "sh_ga"]
+    fields = [
+        "game_id",
+        "season",
+        "date_utc",
+        "side",
+        "team_abbrev",
+        "player_id",
+        "name",
+        "starter",
+        "toi",
+        "shots_against",
+        "saves",
+        "goals_against",
+        "save_pctg",
+        "decision",
+        "es_saves",
+        "es_sa",
+        "es_ga",
+        "pp_saves",
+        "pp_sa",
+        "pp_ga",
+        "sh_saves",
+        "sh_sa",
+        "sh_ga",
+    ]
     with open(OUT_CSV, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
@@ -149,12 +170,13 @@ def main():
             counts[status] = counts.get(status, 0) + 1
             done += 1
             if done % 500 == 0:
-                print(f"{done}/{len(gids)}  {counts}  "
-                      f"{time.time()-t0:.0f}s", flush=True)
-    print(f"unduh selesai: {counts}  {time.time()-t0:.0f}s", flush=True)
+                print(f"{done}/{len(gids)}  {counts}  {time.time() - t0:.0f}s", flush=True)
+    print(f"unduh selesai: {counts}  {time.time() - t0:.0f}s", flush=True)
     n_rows, missing = extract()
-    print(f"goalies_starter.csv: {n_rows} baris kiper; "
-          f"laga tanpa boxscore: {missing}", flush=True)
+    print(
+        f"goalies_starter.csv: {n_rows} baris kiper; laga tanpa boxscore: {missing}",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

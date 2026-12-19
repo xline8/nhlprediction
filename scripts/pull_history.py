@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-pull_history.py — Perbesar dataset NHL dari API resmi NHL (gratis, tanpa key).
+pull_history.py: Perbesar dataset NHL dari API resmi NHL (gratis, tanpa key).
 
 Tugas:
   1. Tarik jadwal mingguan (endpoint /v1/schedule/{tanggal}, satu panggilan =
@@ -11,7 +11,7 @@ Tugas:
      (api.nhle.com/stats/rest/en/team/{summary|powerplay|penaltykill}).
   3. Konsolidasi: gabung ketiga musim baru + data 2026-27 yang sudah ada
      (schedule_2026-10-*.json, schedules_raw.json di folder induk) menjadi
-     games_all.csv — satu baris per laga REGULER (gameType=2) yang SUDAH
+     games_all.csv: satu baris per laga REGULER (gameType=2) yang SUDAH
      SELESAI (gameState OFF/FINAL), deduplikasi per game_id.
 
 Kolom games_all.csv:
@@ -42,8 +42,9 @@ import urllib.parse
 import urllib.request
 from datetime import date, timedelta
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-PARENT = os.path.dirname(HERE)
+PARENT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.join(PARENT, "data")
+os.makedirs(HERE, exist_ok=True)
 API_WEB = "https://api-web.nhle.com/v1"
 API_STATS = "https://api.nhle.com/stats/rest/en"
 
@@ -55,9 +56,7 @@ TARGET_SEASONS = {
 SEASON_SCAN_END = (4, 30)  # berhenti memindai sesudah 30 April
 DELAY = 0.35  # jeda sopan antar panggilan (detik)
 
-# ---------------------------------------------------------------------------
 # HTTP helpers (akses langsung dulu; cadangan: HTTPS_PROXY bila diisi)
-# ---------------------------------------------------------------------------
 _proxy_url = None
 _proxy_tried = False
 
@@ -81,21 +80,17 @@ def fetch_json(url, retries=3):
                 opener = urllib.request.build_opener(
                     urllib.request.ProxyHandler({"http": p, "https": p})
                 )
-        req = urllib.request.Request(
-            url, headers={"User-Agent": "Mozilla/5.0 (nhl-history-pull)"}
-        )
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (nhl-history-pull)"})
         try:
             with opener.open(req, timeout=30) as resp:
                 return json.loads(resp.read().decode("utf-8"))
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             last_err = e
             time.sleep(1.0 + attempt)
     raise RuntimeError(f"gagal mengambil {url}: {last_err}")
 
 
-# ---------------------------------------------------------------------------
 # 1. Tarik jadwal mingguan per musim
-# ---------------------------------------------------------------------------
 def pull_season_schedule(season, start, force=False):
     out_path = os.path.join(HERE, f"schedule_raw_{season}.json")
     if os.path.exists(out_path) and not force:
@@ -129,9 +124,7 @@ def pull_season_schedule(season, start, force=False):
     return weeks
 
 
-# ---------------------------------------------------------------------------
 # 2. Tarik ringkasan tim per musim (summary + powerplay + penaltykill)
-# ---------------------------------------------------------------------------
 def try_stats_endpoints(kind, season):
     """Coba beberapa bentuk parameter; kembalikan (resp, url) yang berhasil
     (punya 'data' dengan seasonId sesuai), atau (None, None)."""
@@ -147,17 +140,13 @@ def try_stats_endpoints(kind, season):
     for url in candidates:
         try:
             resp = fetch_json(url)
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             print(f"  [{kind} {season}] gagal {url[:80]}...: {e}")
             continue
         data = resp.get("data") if isinstance(resp, dict) else None
         # sah hanya bila SEMUA baris bermusim yang diminta dan jumlahnya
         # masuk akal untuk satu musim (32 tim).
-        if (
-            data
-            and len(data) >= 30
-            and all(int(r.get("seasonId", -1)) == season for r in data)
-        ):
+        if data and len(data) >= 30 and all(int(r.get("seasonId", -1)) == season for r in data):
             return resp, url
         print(f"  [{kind} {season}] respons tanpa data musim ini dari {url[:80]}...")
         time.sleep(DELAY)
@@ -185,13 +174,10 @@ def pull_team_stats(season):
     return results
 
 
-# ---------------------------------------------------------------------------
 # 3. Konsolidasi -> games_all.csv
-# ---------------------------------------------------------------------------
 def iter_games_from_response(resp):
     for day in resp.get("gameWeek", []):
-        for g in day.get("games", []):
-            yield g
+        yield from day.get("games", [])
 
 
 def load_all_games():
@@ -335,7 +321,6 @@ def consolidate():
     return rows, stats
 
 
-# ---------------------------------------------------------------------------
 def main():
     force = "--force" in sys.argv
     team_stats_results = {}

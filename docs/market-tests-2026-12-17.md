@@ -1,4 +1,4 @@
-# Uji Pasar NHL Baru — Tembakan (SOG) dan Gol Babak 1
+# Uji Pasar NHL Baru: Tembakan (SOG) dan Gol Babak 1
 Tanggal uji: 17 Desember 2026. Produksi dan laporan tidak diubah; ini hanya laporan uji.
 
 ## Cara uji (simple)
@@ -7,7 +7,7 @@ Tanggal uji: 17 Desember 2026. Produksi dan laporan tidak diubah; ini hanya lapo
 - "Janji vs nyata": rata-rata peluang yang dijanjikan model dibanding kejadian sebenarnya. Selisih kecil = jujur.
 - "Skor kesalahan (log loss)": makin kecil makin bagus. Dibandingkan dengan tebakan naif (rata-rata liga saja, tanpa melihat timnya).
 
-## 1. Tembakan ke gawang (Shots On Goal) — LAYAK TAYANG
+## 1. Tembakan ke gawang (Shots On Goal): LAYAK TAYANG
 Perkiraan tembakan dari rata-rata 10 laga terakhir tiap tim (menyerang + lawan kebobolan tembakan), peluang Over/Under dari Poisson. Tembakan dihitung waktu normal saja (3 babak).
 
 | Pasar | Janji Over | Nyata Over | Selisih | Sisi pilihan: janji → kena | Skor kesalahan model vs naif |
@@ -21,7 +21,7 @@ Perkiraan tembakan dari rata-rata 10 laga terakhir tiap tim (menyerang + lawan k
 - Catatan: per tim wajib pakai koreksi kandang/tandang (tim kandang menembak lebih banyak; tanpa koreksi janji tim tandang meleset -6,8 poin).
 - Catatan settlement: uji ini memakai tembakan waktu normal. Perlu dipastikan pasar bandar menghitung perpanjangan waktu atau tidak sebelum dijadikan pick.
 
-## 2. Gol babak 1 — TIDAK LAYAK sebagai pick
+## 2. Gol babak 1: TIDAK LAYAK sebagai pick
 Peluang dari perkiraan gol model v4 × pangsa babak 1 beku 29,5%, Poisson.
 
 | Pasar | Janji Over | Nyata Over | Selisih | Skor kesalahan model vs naif |
@@ -35,5 +35,5 @@ Peluang dari perkiraan gol model v4 × pangsa babak 1 beku 29,5%, Poisson.
 - Vonis: **tidak layak jadi pick**. Boleh ditampilkan sebagai info saja ("peluang ada gol babak 1 sekitar 83%"), tapi jangan dijadikan rekomendasi karena tidak ada keunggulan dibanding tebakan biasa. Satu-satunya yang sedikit berguna: tim kandang mencetak gol di babak 1, itupun lemah.
 
 ## Kesimpulan
-1. Tembakan (SOG): tambahkan — total dan per tim (dengan koreksi kandang/tandang), bantalan kecil pada harga minimal.
+1. Tembakan (SOG): tambahkan: total dan per tim (dengan koreksi kandang/tandang), bantalan kecil pada harga minimal.
 2. Gol babak 1: jangan jadikan pick; info saja bila mau.
