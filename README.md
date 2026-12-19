@@ -203,6 +203,12 @@ Raw pulls and generated outputs are gitignored. The local workspace is about 900
 
 ---
 
+## Contributing
+
+Changes are expected to arrive with tests, or a golden-output check when model behaviour is touched, documentation updated in the same commit, and green CI. Structural changes should be discussed in an issue before implementation.
+
+---
+
 ## 📝 License
 
 Released under the [MIT License](LICENSE).
@@ -215,6 +221,3 @@ Released under the [MIT License](LICENSE).
   <a href="#top"><strong>Back to Top</strong></a>
 </div>
 
-## Contributing
-
-Every feature goes through the same loop before it is done: tests or a golden-output check proving the feature works and model probabilities did not move, a deslop pass on the diff, documentation updated in the same commit, and green CI. Structural changes also get an architecture and code-quality review before implementation.
