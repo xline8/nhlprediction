@@ -6,8 +6,8 @@ models/model_v4.py, and compares model_v4_out.json against an expected
 output file key by key. Exit 0 means every shared key is identical.
 
 Usage:
-  python .cursor/skills/verify-nhl-prediction/verify_golden.py \
-      --snapshot <dir with data/ + model_v2_out.json + club_stats_raw.json> \
+  python tools/verify_golden.py \
+      --snapshot <dir with data/ + fixtures.json + club_stats_raw.json> \
       --expected <path to expected model_v4_out.json>
 """
 
@@ -19,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[3]
+ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 def main():

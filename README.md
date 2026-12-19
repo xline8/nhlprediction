@@ -1,58 +1,95 @@
-# NHL Prediction
+<div id="top"></div>
 
-I built this to price NHL games from the league's own data, then check whether the probabilities stayed honest on games the model had not seen. The production version is v4. It has run daily since 13 November 2026, mostly to price regulation team totals.
+<div align="center">
 
-Poisson attack and defence ratings do the heavy lifting. Elo, rest, goalie save percentage, and recent shots on goal each add a smaller correction. Every correction had to earn its place on held-out games before it stayed.
+# 🏒 NHL Prediction
 
-## Quick links
+<p align="center">
+  <em>Walk-forward NHL game pricing from the league's own data, validated on sealed seasons.</em>
+</p>
 
-- [Results](#results)
-- [How v4 works](#how-v4-works)
-- [Prerequisites](#prerequisites)
-- [Install](#install)
-- [Usage](#usage)
-- [Tests](#tests)
-- [Repository layout](#repository-layout)
-- [What I rejected](#what-i-rejected)
-- [Author](#author)
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+" />
+  <img src="https://img.shields.io/badge/Model-v4%20Production-0EA5E9?style=flat-square" alt="Model v4 Production" />
+  <img src="https://img.shields.io/badge/Data-Official%20NHL%20API-10B981?style=flat-square" alt="Official NHL API" />
+  <img src="https://img.shields.io/badge/Tests-15%20Passing-0EA5E9?style=flat-square" alt="15 Tests Passing" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-F59E0B?style=flat-square" alt="MIT License" /></a>
+</p>
 
-## Results
+<p align="center">
+  <a href="#-overview">Overview</a> |
+  <a href="#-results">Results</a> |
+  <a href="#-how-v4-works">How v4 Works</a> |
+  <a href="#-getting-started">Getting Started</a> |
+  <a href="#-cli-usage">CLI Usage</a> |
+  <a href="#-project-structure">Project Structure</a> |
+  <a href="#-testing">Testing</a>
+</p>
+
+</div>
+
+---
+
+> Production NHL pricing model (v4) running daily since 13 November 2026. Poisson ratings, Elo blend, rolling calibration, and a trailing shots-on-goal layer. Every component was selected on development seasons and judged on sealed ones.
+
+## 📍 Overview
+
+Most sports models are tuned on the same games they are later judged on. This one is not. Constants were chosen on the 2023-24 and 2024-25 seasons with walk-forward fitting: every historical prediction uses only games played before its date. The 2025-26 season and the partial 2026-27 season stayed sealed until the adoption verdict.
+
+The model prices moneyline, regulation outcomes, totals, team totals, BTTS, first-period goals, and shots-on-goal markets. Day to day it is used mostly for regulation team totals.
+
+> [!IMPORTANT]
+> Live results run about 1.6 points overconfident against promised probabilities (140 of 207 delivered picks hit through 18 December 2026, 67.6% against a promised average near 69.2%). Treat the probabilities as estimates with a known bias, not as guarantees.
+
+---
+
+## 📊 Results
 
 Moneyline log loss, lower is better:
 
 | Window | v3.1 | v4 |
-|---|---:|---:|
-| Combined test | 0.6821 | 0.6784 |
-| Sealed 2025-26 season | 0.6875 | 0.6846 |
+| :--- | ---: | ---: |
+| Combined test | 0.6821 | **0.6784** |
+| Sealed 2025-26 season | 0.6875 | **0.6846** |
 
-The 2025-26 season and the partial 2026-27 season were kept sealed while I chose constants on 2023-24 and 2024-25. Live grading is less flattering, as it should be. Through the 18 December 2026 card, 140 of 207 delivered team-total picks hit (67.6%) against a promised average near 69.2%. The model runs about 1.6 points overconfident live. I keep that number in the open because a model that hides its miss rate is just marketing.
+| Check | Result |
+| :--- | :--- |
+| **Live grading** | 140/207 team-total picks hit (67.6%) vs ~69.2% promised, through 18 December 2026 |
+| **Known defect** | Picks at 70%+ confidence go wrong more often than under v3.1. Monitored, not patched with a factor fitted to the live sample |
+| **Refactor proof** | Research/production split verified by golden-output comparison: every probability unchanged, runtime ~55s → ~13s |
 
-One known defect: picks at 70% confidence or higher go wrong more often than the v3.1 stream did. I monitor it. I have not patched it with a quick fudge factor, because that would be fitting to the live sample I am supposed to be judged on.
+---
 
-## How v4 works
+## ⚙️ How v4 Works
 
-The model refits on every game date using only earlier games. The pieces, in the order they enter:
+| Layer | Details |
+| :--- | :--- |
+| **Poisson ratings** | Log-linear attack/defence ratings fitted per game date with time decay (half-life 56 days) and ridge shrinkage (kappa 15). Fitting the full schedule accounts for strength of schedule directly. |
+| **Rest covariates** | Own back-to-back, opponent back-to-back, and rest difference capped at three days, fitted inside the rating model. |
+| **Dixon-Coles** | Low-scoring draw correction, rho frozen at -0.15 from the development grid. |
+| **OT/SO layer** | Empirical overtime/shootout probabilities fitted expanding from past tied games. Shootout home-win rate shrunk toward 50% with a Beta prior worth 200 games. |
+| **Elo blend** | Log-space blend with Elo (K=8, home advantage 40), weight 0.55 on the model. |
+| **SOG layer (v4)** | Logistic adjustment on trailing-10 shots-on-goal differentials. Defensive feature carries about twice the weight of the offensive one. Fitted on development seasons, then frozen. |
+| **Rolling calibration** | Temperature scaling (moneyline) and Platt scaling (regulation), fitted only on past predictions from the same stream. |
+| **Goalie adjustment** | Save percentage regressed toward the league mean before adjusting defence. Starter/backup mixture for the day's games, capped at ±4 points of win probability. Backup-starter totals are priced as a separate scenario, never in the headline. |
 
-1. Log-linear Poisson ratings for attack and defence, fitted per game with time decay and ridge shrinkage toward the league average. Fitting the whole schedule at once adjusts for strength of schedule without a separate step.
-2. Rest covariates inside the fit: own back-to-back, opponent back-to-back, and rest difference capped at three days.
-3. A Dixon-Coles correction for low-scoring regulation draws.
-4. An empirical overtime and shootout layer. Shootout home-win rate is shrunk toward 50% with a Beta prior worth 200 games, because one season of shootouts is mostly noise.
-5. A log-space blend with Elo.
-6. Rolling calibration: temperature scaling for moneyline, Platt scaling for regulation outcomes, both fitted only on past predictions from the same stream.
-7. The v4 addition, a logistic layer on trailing-10 shots on goal. The defensive half carries about twice the weight of the offensive half. Coefficients were fitted once on the development seasons and frozen.
+First-period goals use a frozen 29.5% share of expected goals. A market test on 17 December 2026 found that accurate but useless for picking, so it stays information only. Total and per-team shots-on-goal markets passed the same test. See [docs/market-tests-2026-12-17.md](docs/market-tests-2026-12-17.md).
 
-Goalies enter twice, carefully. Team save percentage is regressed toward the league mean before it adjusts defence ratings, so a hot month does not become a permanent rating. For the day's games, a probabilistic starter/backup mixture can move win probability by at most four points. A separate scenario prices team totals if a confirmed backup starts. The headline number never uses that scenario.
+Constants selected on the development window are frozen in `models/model_v4.py`. The grids that selected them live in `models/research_v4.py` and can re-derive them on demand. Calibration, the OT layer, Elo ratings, and the final fit are rolling quantities and update as games accumulate.
 
-First-period goals use a frozen 29.5% share of expected goals. A later market test found that honest but nearly useless for picking, so it stays information only. The same test passed total and per-team shots-on-goal markets. Details are in `docs/market-tests-2026-12-17.md`.
+---
 
-Constants selected on the development window are frozen in `models/model_v4.py`. The grids that selected them, the metrics, and the adoption verdicts live in `models/research_v4.py`, which re-derives and audits them on demand. Production does not re-run research to price a game. Rolling quantities are not frozen: calibration, the overtime layer, Elo ratings, and the final fit update as games accumulate.
+## 🚀 Getting Started
 
-## Prerequisites
+### Prerequisites
 
-- Python 3.11 or newer
-- No API key. Data comes from the official NHL API.
+| Requirement | Notes |
+| :--- | :--- |
+| **Python** | 3.11 or newer |
+| **API key** | None. Data comes from the official NHL API |
+| **Network** | Direct NHL API access, or set `HTTPS_PROXY` |
 
-## Install
+### Install
 
 ```sh
 git clone https://github.com/xline8/nhlprediction.git
@@ -61,24 +98,7 @@ python -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-## Repository layout
-
-- `models/model_v4.py`: production pricer. Writes `model_v4_out.json`.
-- `models/core.py`: pure probability arithmetic, unit-tested.
-- `models/research_v4.py`: selection grids, metrics, verdicts. Audits the frozen constants.
-- `models/archive/`: v1, v2, v3, v3.1, frozen as history.
-- `scripts/pull_history.py`: schedules and team summaries from the NHL API, builds `data/games_all.csv`.
-- `scripts/pull_asof_snapshots.py`: cumulative team summaries at weekly cutoffs, so save-percentage snapshots never peek at the game being priced.
-- `scripts/pull_goalies_starter.py`: one boxscore per game into `data/boxscore_raw/`, extracts goalie lines.
-- `scripts/build_team_sog.py`: builds `data/team_sog_all.csv` from those boxscores.
-- `docs/refit-2026-12-09.md`: the day I found 39 opening games missing from training data, restored them, and refit.
-- `docs/market-tests-2026-12-17.md`: shots-on-goal and first-period market tests.
-
-Raw pulls and generated outputs are gitignored. The full local workspace is about 900 MB, most of it boxscores and experiment logs. None of that belongs in a repo. The pull scripts rebuild what the model needs from the NHL API, which needs no key.
-
-## Usage
-
-Pull data, then price a day. Fixtures are a JSON list of `{"away", "home", "utc", "id"}` objects. The date is the US game date.
+### Pull data and price a day
 
 ```sh
 .venv/bin/python scripts/pull_history.py
@@ -88,35 +108,89 @@ Pull data, then price a day. Fixtures are a JSON list of `{"away", "home", "utc"
 .venv/bin/python models/model_v4.py --date 2026-12-18 --fixtures fixtures.json
 ```
 
-Output lands in `model_v4_out.json`: per-game probabilities, markets, recommendations, ratings, and the calibration state. Missing inputs stop the run with a named error. A fixture team absent from the snapshot or club file is a data problem, and the model says so instead of substituting a neutral number.
+Fixtures are a JSON list of `{"away", "home", "utc", "id"}` objects. The date is the US game date. Output is `model_v4_out.json`: per-game probabilities, markets, recommendations, ratings, and calibration state.
 
-Two honest warnings. First, `club_stats_raw.json` in the repo root still comes from a manual NHL API pull; no script here refreshes it yet. Second, the archived versions in `models/archive/` are a record, not entry points. They resolve paths relative to their original location and are excluded from lint on purpose.
+Missing inputs stop the run with an error naming the file or team. The model does not substitute neutral values for missing snapshot or club data.
 
-If the NHL API refuses direct requests from your network, set `HTTPS_PROXY` and the pull scripts will use it.
+---
 
-## Tests
+## 💻 CLI Usage
+
+```sh
+# Price a day (fixtures file + US game date)
+.venv/bin/python models/model_v4.py --date 2026-12-18 --fixtures fixtures.json
+
+# Custom data/output locations
+.venv/bin/python models/model_v4.py --date 2026-12-18 --fixtures fixtures.json \
+  --data-dir data --club-stats club_stats_raw.json --output model_v4_out.json
+
+# Re-derive and audit the frozen constants (grids, metrics, verdicts)
+.venv/bin/python models/research_v4.py
+```
+
+<details>
+<summary><strong>Data scripts</strong></summary>
+
+| Script | Description |
+| :--- | :--- |
+| `scripts/pull_history.py` | Schedules and team summaries from the NHL API, builds `data/games_all.csv`. |
+| `scripts/pull_asof_snapshots.py` | Cumulative team summaries at weekly cutoffs, so save-percentage snapshots never peek at the game being priced. |
+| `scripts/pull_goalies_starter.py` | One boxscore per game into `data/boxscore_raw/`, extracts goalie lines. |
+| `scripts/build_team_sog.py` | Builds `data/team_sog_all.csv` from boxscores. Run before the model when new boxscores land. |
+
+</details>
+
+---
+
+## 📁 Project Structure
+
+```text
+nhlprediction/
+├── models/
+│   ├── model_v4.py      # Production pricer, frozen constants
+│   ├── core.py          # Pure probability arithmetic, unit-tested
+│   ├── research_v4.py   # Selection grids, metrics, adoption verdicts
+│   └── archive/         # v1, v2, v3, v3.1 frozen as history
+├── scripts/             # NHL API pulls and data builders
+├── tools/
+│   └── verify_golden.py # Golden-output refactor check
+├── tests/               # 15 unit and smoke tests
+├── docs/
+│   ├── refit-2026-12-09.md        # 39 missing opening games, found and restored
+│   └── market-tests-2026-12-17.md # SOG and first-period market tests
+├── pyproject.toml
+├── requirements.txt
+└── LICENSE
+```
+
+Raw pulls and generated outputs are gitignored. The local workspace is about 900 MB, mostly boxscores and experiment logs. The pull scripts rebuild what the model needs.
+
+---
+
+## 🧪 Testing
 
 ```sh
 .venv/bin/python -m unittest discover -s tests
 ```
 
-Unit tests cover the pure pricing core in `models/core.py`. Smoke tests check that scripts parse, frozen constants match this README, and no personal paths creep back in. For behaviour proof after a refactor, `.cursor/skills/verify-nhl-prediction/` holds a golden-output check: run v4 on a frozen data snapshot and compare the output JSON key by key. That check is how the research/production split was verified to leave every probability unchanged.
+15 tests cover the pure pricing core and repo smoke checks. For refactor proof, `tools/verify_golden.py` runs v4 on a frozen data snapshot and compares the output JSON against a saved expected file, key by key.
 
-## What I rejected
+---
 
-The experiment log behind this model runs to hundreds of cycles. Most ideas died. Starter-versus-backup identity, referee effects, per-team first-period goal share, and goalie hot-hand features all failed their gates and stayed out. An expected-goals model built from 240,685 shots improved shot valuation but did not improve game prediction, so it does not feed v4. Keeping the rejects out is most of the work.
+## ⚠️ Limitations
 
-## Author
+`club_stats_raw.json` in the repo root still comes from a manual NHL API pull; no script here refreshes it yet. Archived versions in `models/archive/` are a record, not entry points. Live probabilities run about 1.6 points overconfident, and the 70%+ confidence defect is open. Ideas that failed their tests stay out: starter-versus-backup identity, referee effects, per-team first-period goal share, goalie hot-hand features, and an expected-goals model built from 240,685 shots that improved shot valuation but not game prediction.
 
-**Arif Wicaksono Komarudin**
+---
 
-- GitHub: [@xline8](https://github.com/xline8)
-- LinkedIn: [arif-wicaksono-komarudin](https://linkedin.com/in/arif-wicaksono-komarudin-897355213)
+## 📝 License
 
-## Contributing
+Released under the [MIT License](LICENSE).
 
-Issues and pull requests are welcome. If you change model code, include the golden-output check result. Probabilities that move without a stated reason will not be merged.
+---
 
-## License
-
-MIT. See [LICENSE](LICENSE).
+<div align="center">
+  <sub>Built by <a href="https://github.com/xline8">Arif Wicaksono Komarudin</a>. Not affiliated with the NHL or any team.</sub>
+  <br /><br />
+  <a href="#top"><strong>Back to Top</strong></a>
+</div>
