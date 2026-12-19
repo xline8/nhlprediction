@@ -190,7 +190,7 @@ Released under the [MIT License](LICENSE).
 ---
 
 <div align="center">
-  <sub>Built by <a href="https://github.com/xline8">Arif Wicaksono Komarudin</a>. Not affiliated with the NHL or any team.</sub>
+  <sub>Not affiliated with the NHL or any team.</sub>
   <br /><br />
   <a href="#top"><strong>Back to Top</strong></a>
 </div>
