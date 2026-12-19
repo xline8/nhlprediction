@@ -119,7 +119,7 @@ SOG_LAYER = {
 GOALIE_CAP = 0.04  # batas penyesuaian kiper (poin probabilitas)
 B2B_BACKUP_BASE = 0.63  # jangkar literatur (Edgehalla, via ilmu doc)
 RESTED_BACKUP_BASE = 0.37
-SO_PRIOR_STRENGTH = 200.0  # KOREKSI v3.1 K2: prior Beta(100,100) utk P(kandang menang SO)
+SO_PRIOR_STRENGTH = 200.0  # Koreksi v3.1 K2: prior Beta(100,100) utk P(kandang menang SO)
 
 # Muat data
 rows = list(csv.DictReader(open(os.path.join(DATA, "games_all.csv"))))

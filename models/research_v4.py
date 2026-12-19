@@ -120,7 +120,7 @@ SOG_LADDER = [51.5, 52.5, 53.5, 54.5, 56.5]
 GOALIE_CAP = 0.04  # batas penyesuaian kiper (poin probabilitas)
 B2B_BACKUP_BASE = 0.63  # jangkar literatur (Edgehalla, via ilmu doc)
 RESTED_BACKUP_BASE = 0.37
-SO_PRIOR_STRENGTH = 200.0  # KOREKSI v3.1 K2: prior Beta(100,100) utk P(kandang menang SO)
+SO_PRIOR_STRENGTH = 200.0  # Koreksi v3.1 K2: prior Beta(100,100) utk P(kandang menang SO)
 
 # Muat data
 rows = list(csv.DictReader(open(BASE + "data/games_all.csv")))
@@ -586,7 +586,7 @@ DEV_DATES = sorted({GAMES[i]["ord"] for i in DEV_IDX})
 ALL_DATES = DATES
 
 # T5: grid di jendela pengembangan
-print("--- T5 grid (pengembangan) ---", flush=True)
+print("T5 grid (pengembangan)", flush=True)
 grid_results = []
 lam_cache = {}
 for hl in GRID_HL:
@@ -627,7 +627,7 @@ print(
 )
 
 # T6: uji Dixon-Coles di pengembangan
-print("--- T6 Dixon-Coles (pengembangan) ---", flush=True)
+print("T6 Dixon-Coles (pengembangan)", flush=True)
 lams_star_dev = lam_cache[(HL_STAR, KAPPA_STAR)]
 mh_s, ma_s = MDEF[PRIOR_STAR]
 rho_rows = []
@@ -656,7 +656,7 @@ print(
 
 
 # Aliran v2 (resep beku) di semua tanggal
-print("--- aliran v2 (walk-forward penuh) ---", flush=True)
+print("aliran v2 (walk-forward penuh)", flush=True)
 lam_v2 = wf_lambdas("plain", 28.0, 15.0, ALL_DATES)
 mh2, ma2 = MDEF[800.0]
 P_V2 = {}
@@ -667,7 +667,7 @@ for i, g in enumerate(GAMES):
     P_V2[i] = (ml_v2_layer(mk), (mk["p_reg_h"], mk["p_draw"], mk["p_reg_a"]))
 
 # Aliran v3 basis (konstanta terpilih + T2 + T6)
-print("--- aliran v3.1 basis (walk-forward penuh) ---", flush=True)
+print("aliran v3.1 basis (walk-forward penuh)", flush=True)
 lam_v3 = wf_lambdas("v3", HL_STAR, KAPPA_STAR, ALL_DATES)
 mh3, ma3 = MDEF[PRIOR_STAR]
 layer = OTLayer()
@@ -985,7 +985,7 @@ print(
 
 
 # Penerapan: laga hari ini (Selasa 15 Des 2026 WIB, tanggal US 14 Des)
-print("--- laga hari ini ---", flush=True)
+print("laga hari ini", flush=True)
 V2OUT = json.load(open(BASE + "model_v2_out.json"))
 TARGETS = [(t["away"], t["home"], t["utc"], t["id"]) for t in V2OUT["today"]]
 V2_TODAY = {(t["away"], t["home"]): t for t in V2OUT["today"]}
