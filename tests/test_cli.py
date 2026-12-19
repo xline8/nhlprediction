@@ -1,4 +1,4 @@
-"""Tests for the non-technical CLI helpers. No network."""
+"""Tests for the CLI helpers. No network."""
 
 import pathlib
 import sys
@@ -44,10 +44,10 @@ class TestCli(unittest.TestCase):
         self.assertEqual(nhl.wib_time("2026-12-19T00:00:00Z"), "19 Dec 07.00")
 
     def test_bad_command(self):
-        self.assertEqual(nhl.main(["ngawur"]), 1)
+        self.assertEqual(nhl.main(["bogus"]), 1)
 
     def test_bad_date(self):
-        self.assertEqual(nhl.main(["tanggal", "20-12-2026"]), 1)
+        self.assertEqual(nhl.main(["date", "20-12-2026"]), 1)
 
 
 if __name__ == "__main__":

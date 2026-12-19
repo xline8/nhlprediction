@@ -3,7 +3,8 @@
 
 Copies this repo to a temp dir, drops in a frozen input snapshot, runs
 models/model_v4.py, and compares model_v4_out.json against an expected
-output file key by key. Exit 0 means every shared key is identical.
+output file key by key. Exit 0 means every shared key matches
+(floats within 1e-9, for numpy/scipy version noise).
 
 Usage:
   python tools/verify_golden.py \
@@ -20,6 +21,21 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def close(a, b, tol=1e-9):
+    """Structural equality with float tolerance.
+
+    Exact equality breaks across numpy/scipy versions at the last
+    digit; a real behaviour change moves probabilities far past tol.
+    """
+    if isinstance(a, float) or isinstance(b, float):
+        return abs(float(a) - float(b)) <= tol
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(close(a[k], b[k], tol) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(close(x, y, tol) for x, y in zip(a, b, strict=True))
+    return a == b
 
 
 def main():
@@ -51,7 +67,7 @@ def main():
             return 1
         got = json.loads((work / "model_v4_out.json").read_text())
 
-    diffs = [k for k in sorted(set(got) & set(expected)) if got[k] != expected[k]]
+    diffs = [k for k in sorted(set(got) & set(expected)) if not close(got[k], expected[k])]
     only_new = sorted(set(got) - set(expected))
     only_old = sorted(set(expected) - set(got))
     for k in sorted(set(got) & set(expected)):

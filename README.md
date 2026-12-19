@@ -116,22 +116,22 @@ Missing inputs stop the run with an error naming the file or team. The model doe
 
 ## 💻 CLI Usage
 
-For non-technical users there is a menu in Indonesian. One command, then pick a number:
+There is an interactive menu. One command, then pick a number:
 
 ```sh
 python nhl.py
 ```
 
 ```text
-  1. Prediksi laga hari ini
-  2. Prediksi laga besok
-  3. Prediksi tanggal lain
+  1. Predict today's games
+  2. Predict tomorrow's games
+  3. Predict another date
   4. Update data
-  5. Lihat hasil terakhir
-  0. Keluar
+  5. Show last results
+  0. Exit
 ```
 
-The menu downloads data when needed, pulls the schedule and goalie stats from the NHL API, runs the model, and prints picks sorted by probability with kickoff times in WIB and minimum odds. Direct commands work too: `python nhl.py hari-ini`, `besok`, `tanggal 2026-12-20`, `update`, `hasil`.
+The menu downloads data when needed, pulls the schedule and goalie stats from the NHL API, runs the model, and prints picks sorted by probability with kickoff times in WIB and minimum odds. Direct commands work too: `python nhl.py today`, `tomorrow`, `date 2026-12-20`, `update`, `results`.
 
 For scripts and automation:
 
@@ -177,7 +177,7 @@ nhlprediction/
 ├── docs/
 │   ├── refit-2026-12-09.md        # 39 missing opening games, found and restored
 │   └── market-tests-2026-12-17.md # SOG and first-period market tests
-├── nhl.py               # Menu CLI for non-technical users (Indonesian)
+├── nhl.py               # Interactive menu CLI
 ├── pyproject.toml
 ├── requirements.txt
 └── LICENSE
@@ -214,3 +214,7 @@ Released under the [MIT License](LICENSE).
   <br /><br />
   <a href="#top"><strong>Back to Top</strong></a>
 </div>
+
+## Contributing
+
+Every feature goes through the same loop before it is done: tests or a golden-output check proving the feature works and model probabilities did not move, a deslop pass on the diff, documentation updated in the same commit, and green CI. Structural changes also get an architecture and code-quality review before implementation.
