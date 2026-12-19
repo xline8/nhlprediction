@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/Model-v4%20Production-0EA5E9?style=flat-square" alt="Model v4 Production" />
   <img src="https://img.shields.io/badge/Data-Official%20NHL%20API-10B981?style=flat-square" alt="Official NHL API" />
-  <img src="https://img.shields.io/badge/Tests-15%20Passing-0EA5E9?style=flat-square" alt="15 Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-20%20Passing-0EA5E9?style=flat-square" alt="20 Tests Passing" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-F59E0B?style=flat-square" alt="MIT License" /></a>
 </p>
 
@@ -116,6 +116,25 @@ Missing inputs stop the run with an error naming the file or team. The model doe
 
 ## 💻 CLI Usage
 
+For non-technical users there is a menu in Indonesian. One command, then pick a number:
+
+```sh
+python nhl.py
+```
+
+```text
+  1. Prediksi laga hari ini
+  2. Prediksi laga besok
+  3. Prediksi tanggal lain
+  4. Update data
+  5. Lihat hasil terakhir
+  0. Keluar
+```
+
+The menu downloads data when needed, pulls the schedule and goalie stats from the NHL API, runs the model, and prints picks sorted by probability with kickoff times in WIB and minimum odds. Direct commands work too: `python nhl.py hari-ini`, `besok`, `tanggal 2026-12-20`, `update`, `hasil`.
+
+For scripts and automation:
+
 ```sh
 # Price a day (fixtures file + US game date)
 .venv/bin/python models/model_v4.py --date 2026-12-18 --fixtures fixtures.json
@@ -154,10 +173,11 @@ nhlprediction/
 ├── scripts/             # NHL API pulls and data builders
 ├── tools/
 │   └── verify_golden.py # Golden-output refactor check
-├── tests/               # 15 unit and smoke tests
+├── tests/               # 20 unit and smoke tests
 ├── docs/
 │   ├── refit-2026-12-09.md        # 39 missing opening games, found and restored
 │   └── market-tests-2026-12-17.md # SOG and first-period market tests
+├── nhl.py               # Menu CLI for non-technical users (Indonesian)
 ├── pyproject.toml
 ├── requirements.txt
 └── LICENSE
@@ -173,7 +193,7 @@ Raw pulls and generated outputs are gitignored. The local workspace is about 900
 .venv/bin/python -m unittest discover -s tests
 ```
 
-15 tests cover the pure pricing core and repo smoke checks. For refactor proof, `tools/verify_golden.py` runs v4 on a frozen data snapshot and compares the output JSON against a saved expected file, key by key.
+20 tests cover the pure pricing core and repo smoke checks. For refactor proof, `tools/verify_golden.py` runs v4 on a frozen data snapshot and compares the output JSON against a saved expected file, key by key.
 
 ---
 

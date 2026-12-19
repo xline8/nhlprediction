@@ -14,3 +14,4 @@ model_out.json
 model_v*_out.json
 .cursor/
 .editorconfig
+fixtures.json
