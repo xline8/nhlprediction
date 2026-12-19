@@ -101,12 +101,11 @@ python -m venv .venv
 ### Pull data and price a day
 
 ```sh
-.venv/bin/python scripts/pull_history.py
-.venv/bin/python scripts/pull_asof_snapshots.py
-.venv/bin/python scripts/pull_goalies_starter.py
-.venv/bin/python scripts/build_team_sog.py
+.venv/bin/python nhl.py update
 .venv/bin/python models/model_v4.py --date 2026-12-18 --fixtures fixtures.json
 ```
+
+`nhl.py update` runs the four data scripts under `scripts/` and pulls goalie stats into `club_stats_raw.json`.
 
 Fixtures are a JSON list of `{"away", "home", "utc", "id"}` objects. The date is the US game date. Output is `model_v4_out.json`: per-game probabilities, markets, recommendations, ratings, and calibration state.
 
@@ -143,7 +142,9 @@ For scripts and automation:
 .venv/bin/python models/model_v4.py --date 2026-12-18 --fixtures fixtures.json \
   --data-dir data --club-stats club_stats_raw.json --output model_v4_out.json
 
-# Re-derive and audit the frozen constants (grids, metrics, verdicts)
+# Re-derive and audit the frozen constants (grids, metrics, verdicts).
+# Needs the same data files plus a model_v2_out.json fixture snapshot
+# from the archived v2, matching its hardcoded reference date.
 .venv/bin/python models/research_v4.py
 ```
 
@@ -193,13 +194,13 @@ Raw pulls and generated outputs are gitignored. The local workspace is about 900
 .venv/bin/python -m unittest discover -s tests
 ```
 
-20 tests cover the pure pricing core and repo smoke checks. For refactor proof, `tools/verify_golden.py` runs v4 on a frozen data snapshot and compares the output JSON against a saved expected file, key by key.
+20 tests cover the pricing core, the menu CLI helpers, and repo smoke checks. For refactor proof, `tools/verify_golden.py` runs v4 on a frozen data snapshot and compares the output JSON against a saved expected file, key by key.
 
 ---
 
 ## ⚠️ Limitations
 
-`club_stats_raw.json` in the repo root still comes from a manual NHL API pull; no script here refreshes it yet. Archived versions in `models/archive/` are a record, not entry points. Live probabilities run about 1.6 points overconfident, and the 70%+ confidence defect is open. Ideas that failed their tests stay out: starter-versus-backup identity, referee effects, per-team first-period goal share, goalie hot-hand features, and an expected-goals model built from 240,685 shots that improved shot valuation but not game prediction.
+`club_stats_raw.json` is refreshed by the menu CLI (`python nhl.py update` or any prediction run). Running `models/model_v4.py` directly requires that file to exist already. Archived versions in `models/archive/` are a record, not entry points. Live probabilities run about 1.6 points overconfident, and the 70%+ confidence defect is open. Ideas that failed their tests stay out: starter-versus-backup identity, referee effects, per-team first-period goal share, goalie hot-hand features, and an expected-goals model built from 240,685 shots that improved shot valuation but not game prediction.
 
 ---
 
