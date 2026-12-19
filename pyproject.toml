@@ -1,5 +1,5 @@
 [project]
-name = "nhl-prediction"
+name = "nhlprediction"
 version = "4.0.0"
 description = "NHL game pricing model: Poisson ratings, Elo blend, rolling calibration, trailing shots-on-goal layer"
 requires-python = ">=3.11"

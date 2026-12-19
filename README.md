@@ -55,8 +55,8 @@ Constants selected on the development window are frozen in `models/model_v4.py`.
 ## Install
 
 ```sh
-git clone https://github.com/xline8/nhl-prediction.git
-cd nhl-prediction
+git clone https://github.com/xline8/nhlprediction.git
+cd nhlprediction
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
@@ -116,3 +116,7 @@ The experiment log behind this model runs to hundreds of cycles. Most ideas died
 ## Contributing
 
 Issues and pull requests are welcome. If you change model code, include the golden-output check result. Probabilities that move without a stated reason will not be merged.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
