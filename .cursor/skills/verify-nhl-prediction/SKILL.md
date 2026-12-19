@@ -37,7 +37,7 @@ You need a frozen snapshot directory containing:
 - `data/games_all.csv`
 - `data/team_sog_all.csv`
 - `data/team_summary_asof_all.json`
-- `model_v2_out.json`
+- `fixtures.json` (list of away/home/utc/id)
 - `club_stats_raw.json`
 
 plus the expected `model_v4_out.json` produced from that same snapshot.
@@ -46,7 +46,7 @@ Snapshots live outside the repo (raw data is gitignored on purpose).
 ```sh
 python .cursor/skills/verify-nhl-prediction/verify_golden.py \
     --snapshot <snapshot-dir> \
-    --expected <expected-model_v4_out.json>
+    --expected <expected-model_v4_out.json> --date <us-game-date>
 ```
 
 The helper copies the repo to a temp dir, so the working tree and any

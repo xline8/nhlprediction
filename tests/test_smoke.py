@@ -29,7 +29,7 @@ class TestSmoke(unittest.TestCase):
                 self.assertNotIn("SLIP", text)
 
     def test_frozen_constants_match_readme(self):
-        v4 = (ROOT / "models/model_v4.py").read_text(encoding="utf-8")
+        v4 = (ROOT / "models/core.py").read_text(encoding="utf-8")
         self.assertRegex(v4, r"P1_SHARE\s*=\s*0\.295")
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("29.5%", readme)

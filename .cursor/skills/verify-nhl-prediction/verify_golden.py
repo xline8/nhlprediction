@@ -26,20 +26,21 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--snapshot", required=True)
     ap.add_argument("--expected", required=True)
+    ap.add_argument("--date", help="US game date passed to the model")
     args = ap.parse_args()
     snap = pathlib.Path(args.snapshot)
     expected = json.loads(pathlib.Path(args.expected).read_text())
 
     with tempfile.TemporaryDirectory() as tmp:
         work = pathlib.Path(tmp) / "repo"
-        shutil.copytree(
-            ROOT, work, ignore=shutil.ignore_patterns(".git", "data", "__pycache__")
-        )
+        shutil.copytree(ROOT, work, ignore=shutil.ignore_patterns(".git", "data", "__pycache__"))
         shutil.copytree(snap / "data", work / "data")
-        for name in ("model_v2_out.json", "club_stats_raw.json"):
-            shutil.copy(snap / name, work / name)
+        shutil.copy(snap / "club_stats_raw.json", work / "club_stats_raw.json")
+        cmd = [sys.executable, "models/model_v4.py", "--fixtures", str(snap / "fixtures.json")]
+        if args.date:
+            cmd += ["--date", args.date]
         run = subprocess.run(
-            [sys.executable, "models/model_v4.py"],
+            cmd,
             cwd=work,
             capture_output=True,
             text=True,
