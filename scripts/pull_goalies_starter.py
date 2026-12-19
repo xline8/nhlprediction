@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """
-pull_goalies_starter.py: Backfill boxscore NHL untuk semua laga di games_all.csv.
+pull_goalies_starter.py: Backfill NHL boxscores for every game in games_all.csv.
 
-Tujuan (langkah lanjutan WOW siklus 1 loop belajar, disetujui user 2026-11-13):
-  - Untuk tiap game_id di data/games_all.csv, tarik
+Purpose (follow-up step from WOW cycle 1 of the learning loop, approved by the user on 2026-11-13):
+  - For each game_id in data/games_all.csv, pull
     https://api-web.nhle.com/v1/gamecenter/{gameId}/boxscore
-    langsung, atau lewat HTTPS_PROXY bila environment variable itu diisi.
-  - Simpan JSON mentah ke data/boxscore_raw/{game_id}.json (resumable: file
-    yang sudah ada dilewati) supaya GSAx dsb. bisa diturunkan nanti tanpa
-    tarik ulang.
-  - Ekstrak data/goalies_starter.csv: satu baris per kiper per laga dengan
-    flag starter, TOI, shotsAgainst, saves, goalsAgainst, savePctg, dan
-    splits per kekuatan (even-strength / power-play / shorthanded) bila ada.
+    directly, or via HTTPS_PROXY if that environment variable is set.
+  - Save the raw JSON to data/boxscore_raw/{game_id}.json (resumable: files
+    that already exist are skipped) so GSAx etc. can be derived later without
+    pulling again.
+  - Extract data/goalies_starter.csv: one row per goalie per game with the
+    starter flag, TOI, shotsAgainst, saves, goalsAgainst, savePctg, and
+    splits by strength (even-strength / power-play / shorthanded) when available.
 
-Jalankan dari root repo:
+Run from the repo root:
   python scripts/pull_goalies_starter.py
-Proxy opsional lewat environment variable HTTPS_PROXY.
+Optional proxy via the HTTPS_PROXY environment variable.
 """
 
 import csv
@@ -69,7 +69,7 @@ STRENGTH_KEYS = {
 
 
 def split_pair(v):
-    """'21/23' -> (saves=21, shots_against=23); hilang -> (None, None)."""
+    """'21/23' -> (saves=21, shots_against=23); missing -> (None, None)."""
     if isinstance(v, str) and "/" in v:
         s, sa = v.split("/", 1)
         try:
@@ -159,7 +159,7 @@ def main():
     os.makedirs(RAW_DIR, exist_ok=True)
     with open(GAMES_CSV) as f:
         gids = [int(r["game_id"]) for r in csv.DictReader(f)]
-    print(f"total laga: {len(gids)}", flush=True)
+    print(f"total games: {len(gids)}", flush=True)
     counts = {}
     t0 = time.time()
     with ThreadPoolExecutor(max_workers=WORKERS) as ex:
@@ -171,10 +171,10 @@ def main():
             done += 1
             if done % 500 == 0:
                 print(f"{done}/{len(gids)}  {counts}  {time.time() - t0:.0f}s", flush=True)
-    print(f"unduh selesai: {counts}  {time.time() - t0:.0f}s", flush=True)
+    print(f"download complete: {counts}  {time.time() - t0:.0f}s", flush=True)
     n_rows, missing = extract()
     print(
-        f"goalies_starter.csv: {n_rows} baris kiper; laga tanpa boxscore: {missing}",
+        f"goalies_starter.csv: {n_rows} goalie rows; games without a boxscore: {missing}",
         flush=True,
     )
 

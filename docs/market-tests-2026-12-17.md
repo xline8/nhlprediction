@@ -1,39 +1,39 @@
-# Uji Pasar NHL Baru: Tembakan (SOG) dan Gol Babak 1
-Tanggal uji: 17 Desember 2026. Produksi dan laporan tidak diubah; ini hanya laporan uji.
+# New NHL Market Tests: Shots (SOG) and Period 1 Goals
+Test date: December 17, 2026. Production and the report are not changed; this is only a test report.
 
-## Cara uji (simple)
-- Prediksi dibuat hanya dari data sebelum laga (tidak mengintip hasil).
-- Periode uji utama: musim 2025/26 + awal 2026/27, n=1.628 laga. Musim 2024/25 dipakai pembanding.
-- "Janji vs nyata": rata-rata peluang yang dijanjikan model dibanding kejadian sebenarnya. Selisih kecil = jujur.
-- "Skor kesalahan (log loss)": makin kecil makin bagus. Dibandingkan dengan tebakan naif (rata-rata liga saja, tanpa melihat timnya).
+## How the test works (simple)
+- Predictions were made only from data before the game (no peeking at the result).
+- Main test period: the 2025/26 season + the start of 2026/27, n=1,628 games. The 2024/25 season was used as a comparison.
+- "Promised vs actual": the average probability promised by the model compared with what actually happened. A small difference = honest.
+- "Error score (log loss)": the smaller, the better. Compared with a naive guess (league average only, without looking at the teams).
 
-## 1. Tembakan ke gawang (Shots On Goal): LAYAK TAYANG
-Perkiraan tembakan dari rata-rata 10 laga terakhir tiap tim (menyerang + lawan kebobolan tembakan), peluang Over/Under dari Poisson. Tembakan dihitung waktu normal saja (3 babak).
+## 1. Shots on goal (Shots On Goal): FIT TO PUBLISH
+Estimated shots from each team's average over its last 10 games (attacking + the opponent's shots conceded), Over/Under probabilities from Poisson. Shots are counted in regulation time only (3 periods).
 
-| Pasar | Janji Over | Nyata Over | Selisih | Sisi pilihan: janji → kena | Skor kesalahan model vs naif |
+| Market | Promised Over | Actual Over | Difference | Chosen side: promised → hit | Model vs naive error score |
 |---|---:|---:|---:|---|---|
-| Total ≥ 52 tembakan (garis 51,5) | 65,8% | 64,4% | -1,4 poin | 66,8% → 65,2% | 0,641 vs 0,706 |
-| Total ≥ 57 tembakan (garis 56,5) | 40,4% | 38,9% | -1,5 poin | 62,3% → 61,4% | 0,659 vs 0,720 |
-| Per tim ≥ 28 (garis 27,5), dengan koreksi kandang/tandang | kandang 52,2% / tandang 45,3% | 50,0% / 42,9% | -2,2 / -2,4 poin | ±60% → ±60-61% | 0,665 / 0,659 vs 0,726 / 0,715 |
+| Total ≥ 52 shots (line 51.5) | 65.8% | 64.4% | -1.4 points | 66.8% → 65.2% | 0.641 vs 0.706 |
+| Total ≥ 57 shots (line 56.5) | 40.4% | 38.9% | -1.5 points | 62.3% → 61.4% | 0.659 vs 0.720 |
+| Per team ≥ 28 (line 27.5), with home/away correction | home 52.2% / away 45.3% | 50.0% / 42.9% | -2.2 / -2.4 points | ±60% → ±60-61% | 0.665 / 0.659 vs 0.726 / 0.715 |
 
-- Musim pembanding 2024/25 hasilnya searah (selisih -0,6 dan -1,2 poin).
-- Vonis: **layak ditambahkan** ke laporan, total maupun per tim. Model jelas lebih pintar dari tebakan rata-rata liga, dan janjinya hanya meleset sekitar 1-2 poin (sedikit terlalu yakin ke Over, jadi harga minimal sebaiknya diberi bantalan kecil).
-- Catatan: per tim wajib pakai koreksi kandang/tandang (tim kandang menembak lebih banyak; tanpa koreksi janji tim tandang meleset -6,8 poin).
-- Catatan settlement: uji ini memakai tembakan waktu normal. Perlu dipastikan pasar bandar menghitung perpanjangan waktu atau tidak sebelum dijadikan pick.
+- The comparison season 2024/25 gave results in the same direction (differences of -0.6 and -1.2 points).
+- Verdict: **fit to add** to the report, both total and per team. The model is clearly smarter than a league-average guess, and its promise is off by only about 1-2 points (slightly too confident on Over, so the minimum price should be given a small cushion).
+- Note: per team must use the home/away correction (the home team shoots more; without the correction the away team's promise is off by -6.8 points).
+- Settlement note: this test uses regulation-time shots. It must be confirmed whether the bookmaker market counts overtime or not before it is made a pick.
 
-## 2. Gol babak 1: TIDAK LAYAK sebagai pick
-Peluang dari perkiraan gol model v4 × pangsa babak 1 beku 29,5%, Poisson.
+## 2. Period 1 goals: NOT FIT as a pick
+Probability from model v4 expected goals × frozen period 1 share of 29.5%, Poisson.
 
-| Pasar | Janji Over | Nyata Over | Selisih | Skor kesalahan model vs naif |
+| Market | Promised Over | Actual Over | Difference | Model vs naive error score |
 |---|---:|---:|---:|---|
-| Total gol babak 1 ≥ 2 (garis 1,5) | 52,7% | 54,8% | +2,0 poin | 0,688 vs 0,689 |
-| Total gol babak 1 ≥ 1 (garis 0,5) | 82,9% | 82,7% | -0,1 poin | 0,461 vs 0,460 |
-| Tim kandang mencetak gol di babak 1 | 59,4% | 60,0% | +0,6 poin | 0,669 vs 0,673 |
-| Tim tandang mencetak gol di babak 1 | 57,7% | 58,9% | +1,2 poin | 0,678 vs 0,678 |
+| Total period 1 goals ≥ 2 (line 1.5) | 52.7% | 54.8% | +2.0 points | 0.688 vs 0.689 |
+| Total period 1 goals ≥ 1 (line 0.5) | 82.9% | 82.7% | -0.1 points | 0.461 vs 0.460 |
+| Home team scores in period 1 | 59.4% | 60.0% | +0.6 points | 0.669 vs 0.673 |
+| Away team scores in period 1 | 57.7% | 58.9% | +1.2 points | 0.678 vs 0.678 |
 
-- Janjinya jujur (selisih kecil), tapi model hampir tidak bisa membedakan laga mana yang akan ramai di babak 1: peluangnya berkumpul di 48-55% untuk hampir semua laga, dan skor kesalahannya praktis sama dengan tebakan rata-rata liga.
-- Vonis: **tidak layak jadi pick**. Boleh ditampilkan sebagai info saja ("peluang ada gol babak 1 sekitar 83%"), tapi jangan dijadikan rekomendasi karena tidak ada keunggulan dibanding tebakan biasa. Satu-satunya yang sedikit berguna: tim kandang mencetak gol di babak 1, itupun lemah.
+- Its promise is honest (small difference), but the model can barely distinguish which games will be busy in period 1: its probabilities cluster at 48-55% for almost all games, and its error score is practically the same as a league-average guess.
+- Verdict: **not fit to be a pick**. It may be shown as information only ("the probability of a period 1 goal is around 83%"), but do not make it a recommendation because there is no edge over an ordinary guess. The only slightly useful one: the home team scores in period 1, and even that is weak.
 
-## Kesimpulan
-1. Tembakan (SOG): tambahkan: total dan per tim (dengan koreksi kandang/tandang), bantalan kecil pada harga minimal.
-2. Gol babak 1: jangan jadikan pick; info saja bila mau.
+## Conclusion
+1. Shots (SOG): add: total and per team (with home/away correction), a small cushion on the minimum price.
+2. Period 1 goals: do not make it a pick; information only if desired.

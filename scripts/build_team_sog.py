@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""build_team_sog.py: ekstrak SOG per tim per laga dari boxscore_raw.
+"""build_team_sog.py: extract per-team, per-game SOG from boxscore_raw.
 
-Sumber: data/boxscore_raw/*.json (endpoint resmi NHL
-/v1/gamecenter/{gameId}/boxscore: field sog di homeTeam/awayTeam).
-Keluaran: data/team_sog_all.csv (game_id, home_sog, away_sog): input
-fitur SOG trailing model v4. Jalankan ulang sesudah pull boxscore baru
-(data/pull_goalies_starter.py) untuk memperbarui.
+Source: data/boxscore_raw/*.json (official NHL endpoint
+/v1/gamecenter/{gameId}/boxscore: sog field in homeTeam/awayTeam).
+Output: data/team_sog_all.csv (game_id, home_sog, away_sog): input to
+the model v4 trailing SOG feature. Re-run after pulling new boxscores
+(data/pull_goalies_starter.py) to refresh it.
 """
 
 import csv
@@ -30,7 +30,7 @@ def main():
         w.writerow(["game_id", "home_sog", "away_sog"])
         for gid in sorted(rows):
             w.writerow([gid, rows[gid][0], rows[gid][1]])
-    print(f"{len(rows)} laga -> {OUT}")
+    print(f"{len(rows)} games -> {OUT}")
 
 
 if __name__ == "__main__":

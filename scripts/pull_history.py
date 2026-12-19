@@ -1,35 +1,35 @@
 #!/usr/bin/env python3
 """
-pull_history.py: Perbesar dataset NHL dari API resmi NHL (gratis, tanpa key).
+pull_history.py: Grow the NHL dataset from the official NHL API (free, no key).
 
-Tugas:
-  1. Tarik jadwal mingguan (endpoint /v1/schedule/{tanggal}, satu panggilan =
-     satu minggu) untuk tiga musim reguler penuh: 20232024, 20242025, 20252026.
-     Simpan mentah per musim ke schedule_raw_{season}.json (dict start_date ->
-     respons, mengikuti konvensi schedules_raw.json yang sudah ada).
-  2. Tarik ringkasan tim per musim dari API statistik
+Tasks:
+  1. Pull the weekly schedule (endpoint /v1/schedule/{date}, one call =
+     one week) for three full regular seasons: 20232024, 20242025, 20252026.
+     Save the raw data per season to schedule_raw_{season}.json (dict start_date ->
+     response, following the existing schedules_raw.json convention).
+  2. Pull per-season team summaries from the stats API
      (api.nhle.com/stats/rest/en/team/{summary|powerplay|penaltykill}).
-  3. Konsolidasi: gabung ketiga musim baru + data 2026-27 yang sudah ada
-     (schedule_2026-10-*.json, schedules_raw.json di folder induk) menjadi
-     games_all.csv: satu baris per laga REGULER (gameType=2) yang SUDAH
-     SELESAI (gameState OFF/FINAL), deduplikasi per game_id.
+  3. Consolidation: merge the three new seasons + the existing 2026-27 data
+     (schedule_2026-10-*.json, schedules_raw.json in the parent folder) into
+     games_all.csv: one row per REGULAR-season game (gameType=2) that is
+     FINISHED (gameState OFF/FINAL), deduplicated by game_id.
 
-Kolom games_all.csv:
+games_all.csv columns:
   season, game_id, date_utc, home_abbrev, away_abbrev, home_goals_final,
   away_goals_final, ended_in (REG/OT/SO), reg_home_goals, reg_away_goals,
   winner (HOME/AWAY), venue, neutral_site (0/1)
 
-ended_in diturunkan dari field gameOutcome.lastPeriodType pada respons API.
-Cadangan bila field itu hilang: periodDescriptor.periodType, lalu jumlah
-periode pada periodDescriptor.number (3=REG, 4=OT, 5=SO). Cara yang dipakai
-dihitung dan dilaporkan di ringkasan akhir.
-Gol regulasi: untuk laga yang berakhir OT/SO, gol regulasi pemenang =
-gol final - 1 (gol penentu OT / gol shootout winner tercatat +1 di skor final).
-neutral_site diambil dari field `neutralSite` pada respons API (ada di data).
+ended_in is derived from the gameOutcome.lastPeriodType field in the API response.
+Fallbacks if that field is missing: periodDescriptor.periodType, then the period
+count in periodDescriptor.number (3=REG, 4=OT, 5=SO). The method used is
+counted and reported in the final summary.
+Regulation goals: for games ending in OT/SO, the winner's regulation goals =
+final goals - 1 (the OT winner / shootout winner is recorded as +1 in the final score).
+neutral_site is taken from the `neutralSite` field in the API response (present in the data).
 
-Jalankan ulang: python3 pull_history.py
-Penarikan mentah yang sudah ada di disk dipakai ulang (skip unduh) kecuali
---force diberikan.
+Re-run: python3 pull_history.py
+Raw pulls already on disk are reused (download skipped) unless
+--force is given.
 """
 
 import csv
@@ -53,10 +53,10 @@ TARGET_SEASONS = {
     20242025: date(2024, 10, 1),
     20252026: date(2025, 10, 1),
 }
-SEASON_SCAN_END = (4, 30)  # berhenti memindai sesudah 30 April
-DELAY = 0.35  # jeda sopan antar panggilan (detik)
+SEASON_SCAN_END = (4, 30)  # stop scanning after 30 April
+DELAY = 0.35  # polite delay between calls (seconds)
 
-# HTTP helpers (akses langsung dulu; cadangan: HTTPS_PROXY bila diisi)
+# HTTP helpers (direct access first; fallback: HTTPS_PROXY if set)
 _proxy_url = None
 _proxy_tried = False
 
@@ -72,7 +72,7 @@ def _proxy():
 def fetch_json(url, retries=3):
     last_err = None
     for attempt in range(retries):
-        # percobaan pertama langsung; berikutnya lewat proxy bila ada
+        # first attempt direct; subsequent attempts via proxy if available
         opener = urllib.request.build_opener()
         if attempt > 0:
             p = _proxy()
@@ -87,14 +87,14 @@ def fetch_json(url, retries=3):
         except Exception as e:
             last_err = e
             time.sleep(1.0 + attempt)
-    raise RuntimeError(f"gagal mengambil {url}: {last_err}")
+    raise RuntimeError(f"failed to fetch {url}: {last_err}")
 
 
-# 1. Tarik jadwal mingguan per musim
+# 1. Pull the weekly schedule per season
 def pull_season_schedule(season, start, force=False):
     out_path = os.path.join(HERE, f"schedule_raw_{season}.json")
     if os.path.exists(out_path) and not force:
-        print(f"[{season}] schedule_raw sudah ada, lewati unduh: {out_path}")
+        print(f"[{season}] schedule_raw already exists, skipping download: {out_path}")
         with open(out_path, encoding="utf-8") as f:
             return json.load(f)
 
@@ -107,11 +107,11 @@ def pull_season_schedule(season, start, force=False):
         resp = fetch_json(f"{API_WEB}/schedule/{key}")
         weeks[key] = resp
         n_games = sum(len(day.get("games", [])) for day in resp.get("gameWeek", []))
-        print(f"[{season}] {key}: {n_games} laga")
+        print(f"[{season}] {key}: {n_games} games")
         if n_games == 0 and d >= date(start.year + 1, 4, 10):
             empty_streak_after_mid_april += 1
             if empty_streak_after_mid_april >= 2:
-                print(f"[{season}] dua minggu kosong berturut-turut; berhenti.")
+                print(f"[{season}] two empty weeks in a row; stopping.")
                 break
         elif n_games > 0:
             empty_streak_after_mid_april = 0
@@ -120,16 +120,16 @@ def pull_season_schedule(season, start, force=False):
 
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(weeks, f)
-    print(f"[{season}] tersimpan: {out_path} ({len(weeks)} minggu)")
+    print(f"[{season}] saved: {out_path} ({len(weeks)} weeks)")
     return weeks
 
 
-# 2. Tarik ringkasan tim per musim (summary + powerplay + penaltykill)
+# 2. Pull per-season team summaries (summary + powerplay + penaltykill)
 def try_stats_endpoints(kind, season):
-    """Coba beberapa bentuk parameter; kembalikan (resp, url) yang berhasil
-    (punya 'data' dengan seasonId sesuai), atau (None, None)."""
-    # CATATAN TERUKUR: bentuk ?seasonId= DIABAIKAN endpoint (mengembalikan
-    # 50 baris lintas musim); bentuk cayenneExp yang benar-benar menyaring.
+    """Try several parameter forms; return the (resp, url) that works
+    (has 'data' with a matching seasonId), or (None, None)."""
+    # MEASURED NOTE: the ?seasonId= form is IGNORED by the endpoint (returns
+    # 50 rows across seasons); the cayenneExp form is what actually filters.
     candidates = [
         f"{API_STATS}/team/{kind}?limit=-1&cayenneExp="
         + urllib.parse.quote(f"seasonId={season} and gameTypeId=2"),
@@ -141,14 +141,14 @@ def try_stats_endpoints(kind, season):
         try:
             resp = fetch_json(url)
         except Exception as e:
-            print(f"  [{kind} {season}] gagal {url[:80]}...: {e}")
+            print(f"  [{kind} {season}] failed {url[:80]}...: {e}")
             continue
         data = resp.get("data") if isinstance(resp, dict) else None
-        # sah hanya bila SEMUA baris bermusim yang diminta dan jumlahnya
-        # masuk akal untuk satu musim (32 tim).
+        # valid only if ALL rows are for the requested season and the count
+        # makes sense for one season (32 teams).
         if data and len(data) >= 30 and all(int(r.get("seasonId", -1)) == season for r in data):
             return resp, url
-        print(f"  [{kind} {season}] respons tanpa data musim ini dari {url[:80]}...")
+        print(f"  [{kind} {season}] response with no data for this season from {url[:80]}...")
         time.sleep(DELAY)
     return None, None
 
@@ -158,34 +158,34 @@ def pull_team_stats(season):
     for kind in ("summary", "powerplay", "penaltykill"):
         out_path = os.path.join(HERE, f"team_{kind}_{season}.json")
         if os.path.exists(out_path):
-            print(f"[{season}] team_{kind} sudah ada, lewati: {out_path}")
-            results[kind] = "sudah ada"
+            print(f"[{season}] team_{kind} already exists, skipping: {out_path}")
+            results[kind] = "already exists"
             continue
         resp, url = try_stats_endpoints(kind, season)
         if resp is None:
-            print(f"[{season}] team_{kind}: TIDAK berhasil dari semua bentuk URL.")
+            print(f"[{season}] team_{kind}: did NOT succeed with any URL form.")
             results[kind] = None
             continue
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(resp, f)
-        print(f"[{season}] team_{kind}: {len(resp.get('data', []))} baris <- {url}")
+        print(f"[{season}] team_{kind}: {len(resp.get('data', []))} rows <- {url}")
         results[kind] = len(resp.get("data", []))
         time.sleep(DELAY)
     return results
 
 
-# 3. Konsolidasi -> games_all.csv
+# 3. Consolidation -> games_all.csv
 def iter_games_from_response(resp):
     for day in resp.get("gameWeek", []):
         yield from day.get("games", [])
 
 
 def load_all_games():
-    """Kembalikan dict game_id -> game dict mentah, dari semua sumber."""
+    """Return a dict of game_id -> raw game dict, from all sources."""
     games = {}
     sources = []
 
-    # musim-musim baru
+    # the new seasons
     for season in TARGET_SEASONS:
         p = os.path.join(HERE, f"schedule_raw_{season}.json")
         if os.path.exists(p):
@@ -197,7 +197,7 @@ def load_all_games():
                     games[g["id"]] = g
             sources.append((p, len(games) - n0))
 
-    # data 2026-27 yang sudah ada: berkas mingguan tunggal
+    # existing 2026-27 data: single weekly files
     for p in sorted(glob.glob(os.path.join(PARENT, "schedule_2026-10-*.json"))):
         with open(p, encoding="utf-8") as f:
             resp = json.load(f)
@@ -206,7 +206,7 @@ def load_all_games():
             games[g["id"]] = g
         sources.append((p, len(games) - n0))
 
-    # data 2026-27: dict start_date -> respons
+    # 2026-27 data: dict start_date -> response
     p = os.path.join(PARENT, "schedules_raw.json")
     if os.path.exists(p):
         with open(p, encoding="utf-8") as f:
@@ -218,12 +218,12 @@ def load_all_games():
         sources.append((p, len(games) - n0))
 
     for path, n in sources:
-        print(f"  sumber {os.path.basename(path)}: +{n} game_id unik berjalan")
+        print(f"  source {os.path.basename(path)}: +{n} unique game_ids so far")
     return games
 
 
 def derive_ended_in(g):
-    """Kembalikan (ended_in, cara)."""
+    """Return (ended_in, method)."""
     outcome = (g.get("gameOutcome") or {}).get("lastPeriodType")
     if outcome in ("REG", "OT", "SO"):
         return outcome, "gameOutcome.lastPeriodType"
@@ -238,37 +238,37 @@ def derive_ended_in(g):
         return "OT", "periodDescriptor.number=4"
     if num and num >= 5:
         return "SO", "periodDescriptor.number>=5"
-    return None, "tidak ada penanda"
+    return None, "no marker"
 
 
 def consolidate():
     games = load_all_games()
-    print(f"total game_id unik dari semua sumber: {len(games)}")
+    print(f"total unique game_ids from all sources: {len(games)}")
 
     rows = []
     stats = {
-        "bukan_reguler": 0,
-        "belum_selesai": 0,
-        "skor_hilang": 0,
-        "ended_in_cara": {},
-        "ended_in_tak_diketahui": 0,
+        "not_regular": 0,
+        "not_finished": 0,
+        "missing_score": 0,
+        "ended_in_method": {},
+        "ended_in_unknown": 0,
     }
     for gid, g in games.items():
         if g.get("gameType") != 2:
-            stats["bukan_reguler"] += 1
+            stats["not_regular"] += 1
             continue
         if g.get("gameState") not in ("OFF", "FINAL"):
-            stats["belum_selesai"] += 1
+            stats["not_finished"] += 1
             continue
         home, away = g.get("homeTeam") or {}, g.get("awayTeam") or {}
         hs, as_ = home.get("score"), away.get("score")
         if hs is None or as_ is None:
-            stats["skor_hilang"] += 1
+            stats["missing_score"] += 1
             continue
         ended_in, cara = derive_ended_in(g)
-        stats["ended_in_cara"][cara] = stats["ended_in_cara"].get(cara, 0) + 1
+        stats["ended_in_method"][cara] = stats["ended_in_method"].get(cara, 0) + 1
         if ended_in is None:
-            stats["ended_in_tak_diketahui"] += 1
+            stats["ended_in_unknown"] += 1
             continue
         winner = "HOME" if hs > as_ else "AWAY"
         reg_h, reg_a = hs, as_
@@ -317,7 +317,7 @@ def consolidate():
         w = csv.DictWriter(f, fieldnames=cols)
         w.writeheader()
         w.writerows(rows)
-    print(f"tertulis: {out_csv} ({len(rows)} baris)")
+    print(f"written: {out_csv} ({len(rows)} rows)")
     return rows, stats
 
 
@@ -330,10 +330,10 @@ def main():
 
     rows, cstats = consolidate()
 
-    print("\n=== RINGKASAN KONSOLIDASI (dari data mentah) ===")
+    print("\n=== CONSOLIDATION SUMMARY (from raw data) ===")
     print(json.dumps(cstats, indent=1, ensure_ascii=False))
     print("team stats:", json.dumps(team_stats_results, ensure_ascii=False))
-    print(f"baris games_all.csv: {len(rows)}")
+    print(f"games_all.csv rows: {len(rows)}")
 
 
 if __name__ == "__main__":

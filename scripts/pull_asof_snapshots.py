@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-Tarik snapshot ringkasan tim kumulatif (as-of) dari API statistik NHL untuk
-musim 2023-24 s/d 2026-27, pada tanggal cutoff mingguan.
+Pull cumulative (as-of) team summary snapshots from the NHL stats API for
+the 2023-24 through 2026-27 seasons, at weekly cutoff dates.
 
-Endpoint: api.nhle.com/stats/rest/en/team/summary dengan
+Endpoint: api.nhle.com/stats/rest/en/team/summary with
 cayenneExp = seasonId=<S> and gameTypeId=2 and gameDate<='<cutoff>'
-(terverifikasi: mengembalikan statistik kumulatif sampai tanggal itu).
+(verified: returns cumulative stats up to that date).
 
-Keluaran: data/team_summary_asof_all.json
+Output: data/team_summary_asof_all.json
   { "<cutoff YYYY-MM-DD>": { "<ABBREV>": {gamesPlayed, goalsAgainst,
       shotsAgainstPerGame, shotsForPerGame, goalsFor}, ... }, ... }
 """
@@ -100,7 +100,7 @@ def main():
                 rows = fetch(sid, c)
                 if not rows:
                     print(
-                        f"{sid} cutoff {key}: kosong (belum ada laga), dilewati",
+                        f"{sid} cutoff {key}: empty (no games yet), skipped",
                         flush=True,
                     )
                     c += timedelta(days=7)
@@ -118,14 +118,14 @@ def main():
                     }
                 out[key] = snap
                 print(
-                    f"{sid} cutoff {key}: {len(snap)} tim, "
-                    f"GP maks {max(s['gamesPlayed'] for s in snap.values())}",
+                    f"{sid} cutoff {key}: {len(snap)} teams, "
+                    f"max GP {max(s['gamesPlayed'] for s in snap.values())}",
                     flush=True,
                 )
                 json.dump(out, open(OUT, "w"))
                 time.sleep(0.15)
             c += timedelta(days=7)
-    print("total snapshot:", len(out))
+    print("total snapshots:", len(out))
 
 
 if __name__ == "__main__":

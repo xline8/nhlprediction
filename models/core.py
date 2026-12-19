@@ -110,20 +110,20 @@ def recommend(mk, p_ml_h, home, away):
     """Highest-probability market at or below 0.78, plus an alternative
     from a different market family. Returns (main, alternative) dicts."""
     cands = [
-        (f"Moneyline {home} (termasuk OT/SO)", "ML", p_ml_h),
-        (f"Moneyline {away} (termasuk OT/SO)", "ML", 1 - p_ml_h),
-        ("Total gol Over 5,5", "TOT", mk["o55"]),
-        ("Total gol Under 5,5", "TOT", 1 - mk["o55"]),
-        ("Total gol Over 6,5", "TOT", mk["o65"]),
-        ("Total gol Under 6,5", "TOT", 1 - mk["o65"]),
-        ("BTTS Ya", "BTTS", mk["btts"]),
-        ("BTTS Tidak", "BTTS", 1 - mk["btts"]),
-        ("Periode 1 Over 1,5", "P1", mk["p1_o15"]),
-        ("Periode 1 Under 1,5", "P1", 1 - mk["p1_o15"]),
-        (f"Total tim {home} Over 2,5", "TT", mk["tt_h_o25"]),
-        (f"Total tim {home} Under 3,5", "TT", 1 - mk["tt_h_o35"]),
-        (f"Total tim {away} Over 2,5", "TT", mk["tt_a_o25"]),
-        (f"Total tim {away} Under 3,5", "TT", 1 - mk["tt_a_o35"]),
+        (f"Moneyline {home} (incl. OT/SO)", "ML", p_ml_h),
+        (f"Moneyline {away} (incl. OT/SO)", "ML", 1 - p_ml_h),
+        ("Total goals Over 5.5", "TOT", mk["o55"]),
+        ("Total goals Under 5.5", "TOT", 1 - mk["o55"]),
+        ("Total goals Over 6.5", "TOT", mk["o65"]),
+        ("Total goals Under 6.5", "TOT", 1 - mk["o65"]),
+        ("BTTS Yes", "BTTS", mk["btts"]),
+        ("BTTS No", "BTTS", 1 - mk["btts"]),
+        ("Period 1 Over 1.5", "P1", mk["p1_o15"]),
+        ("Period 1 Under 1.5", "P1", 1 - mk["p1_o15"]),
+        (f"Team total {home} Over 2.5", "TT", mk["tt_h_o25"]),
+        (f"Team total {home} Under 3.5", "TT", 1 - mk["tt_h_o35"]),
+        (f"Team total {away} Over 2.5", "TT", mk["tt_a_o25"]),
+        (f"Team total {away} Under 3.5", "TT", 1 - mk["tt_a_o35"]),
     ]
     pool = [c for c in cands if c[2] <= 0.78]
     strong = [c for c in pool if c[2] >= 0.55]

@@ -1,86 +1,86 @@
 #!/usr/bin/env python3
 """
-Research harness for model NHL v4 (grids, metrics, verdicts).
+Research harness for NHL model v4 (grids, metrics, verdicts).
 Production pricing lives in model_v4.py with frozen constants;
 this script re-derives and audits those constants on demand.
 
-Model NHL v4: v3.1 + lapisan SOG ganda (S1) + skenario totals kiper
-cadangan (S2). Basis v3.1: v3 + dua koreksi sesi belajar ke-2
+NHL model v4: v3.1 + dual SOG layer (S1) + backup-goalie totals
+scenario (S2). v3.1 base: v3 + two corrections from learning session 2
 (ilmu-pemodelan-2.md).
 
-DISIPLIN JENDELA:
-- PENGEMBANGAN = musim 20232024 + 20242025 (walk-forward; evaluasi sejak
-  2023-11-01 sebagai pemanasan). Semua pemilihan konstanta/teknik di sini.
-- UJI TERSEGEL = musim 20252026 (penuh) + 20262027 (parsial, cek kedua).
-  Tidak dipakai memilih apa pun; hanya vonis akhir v3 vs v2.
+WINDOW DISCIPLINE:
+- DEVELOPMENT = 20232024 + 20242025 seasons (walk-forward; evaluation from
+  2023-11-01 as warm-up). All constant/technique selection happens here.
+- SEALED TEST = 20252026 season (full) + 20262027 (partial, second check).
+  Not used to select anything; only the final v3 vs v2 verdict.
 
-TEKNIK:
-- Basis v2: fit Poisson log-linier per laga + decay + ridge + regresi sv% tim.
-- T5: grid half-life {14,28,56} x kappa {5,15,45} x prior sv% {400,800,1600},
-  dipilih dari log loss ML walk-forward jendela pengembangan (lapisan OT
-  referensi v2 73/50-50 agar pemilihan mengisolasi konstanta rating),
-  lalu dibekukan.
-- T4: kovariat istirahat DI DALAM fit: gamma_b2b_own, gamma_b2b_opp,
-  gamma_restdiff (selisih hari istirahat terpotong 3, diskala /3).
-- T6: koreksi Dixon-Coles satu parameter rho (grid -0.15..0.10), diadopsi
-  hanya bila log loss regulasi jendela pengembangan membaik.
-- T2: lapisan OT/SO empiris: pangsa OT-vs-SO, tingkat kemenangan kandang SO,
-  dan P(menang OT) logistik dari selisih kekuatan d = log lam_h - log lam_a;
-  semua difit expanding dari laga lampau di dalam harness yang sama.
-- T7: ensemble log-space dengan Elo (K & home-advantage dipilih di
-  pengembangan; regresi antar-musim 0.7 a priori); bobot blend dipilih di
-  pengembangan. Ablasi v3-tanpa-T7 dilaporkan terpisah.
-- T1: kalibrasi bergulir: temperature scaling (ML) + Platt one-vs-rest
-  (regulasi), difit hanya dari prediksi lampau aliran yang sama
-  (riwayat minimum 200 laga; sebelum itu identitas).
-- T3 (khusus laga hari ini): campuran kiper probabilistik dari
-  club_stats_raw.json; penyesuaian dibatasi +-4 poin probabilitas menang.
+TECHNIQUES:
+- v2 base: per-game log-linear Poisson fit + decay + ridge + team sv% regression.
+- T5: grid half-life {14,28,56} x kappa {5,15,45} x sv% prior {400,800,1600},
+  selected by walk-forward ML log loss on the development window (v2 reference
+  OT layer 73/50-50 so selection isolates the rating constants),
+  then frozen.
+- T4: rest covariates INSIDE the fit: gamma_b2b_own, gamma_b2b_opp,
+  gamma_restdiff (rest-day difference capped at 3, scaled /3).
+- T6: one-parameter Dixon-Coles correction rho (grid -0.15..0.10), adopted
+  only if development-window regulation log loss improves.
+- T2: empirical OT/SO layer: OT-vs-SO share, SO home win rate,
+  and logistic P(win OT) from the strength difference d = log lam_h - log lam_a;
+  all fit expanding from past games within the same harness.
+- T7: log-space ensemble with Elo (K & home advantage selected on
+  development; cross-season regression 0.7 a priori); blend weight selected on
+  development. v3-without-T7 ablation reported separately.
+- T1: rolling calibration: temperature scaling (ML) + one-vs-rest Platt
+  (regulation), fit only from past predictions of the same stream
+  (minimum history 200 games; identity before that).
+- T3 (today's games only): probabilistic goalie mix from
+  club_stats_raw.json; adjustment capped at +-4 win-probability points.
 
-KOREKSI v3.1 (disetujui user; berbasis bukti eksternal+internal
-terverifikasi: BUKAN penyesuaian pada jendela uji):
-- K1: P1_SHARE 0,31 -> 0,295 (Puckey, 24.000+ gol 2023-24 s/d 2025-26,
-  dicek silang dratings; tercatat TERBUKTI di ilmu-pemodelan-2.md).
-  Konstanta ini hanya memengaruhi pasar periode 1.
-- K2: probabilitas tuan rumah menang shootout disusutkan Bayesian ke
-  arah 0,50. Nilai mentah data kami 160/299 = 0,535 (SE ±2,9 poin) -
-  terlalu bising untuk dipakai mentah. Prior: Beta simetris berpusat
-  0,50 berkekuatan SO_PRIOR_STRENGTH = 200 laga ekuivalen (Beta(100,100);
-  anjuran ilmu-pemodelan-2.md: "prior setara ±200 SO"). Posterior data
-  penuh = (160+100)/(299+200) = 260/499 = 0,521. Alasan kekuatan 200:
-  satu musim hanya memuat ±90 laga SO, jadi prior ini menuntut bukti
-  lebih dari dua musim sebelum laju SO menyimpang jauh dari 0,50.
-  Di dalam harness, nilai SO tetap dihitung expanding dari laga lampau
-  saja (protokol anti-bocor identik v3): prior kuatlah yang
-  menyusutkannya di setiap tanggal.
-Selain dua konstanta ini, model_v3_1.py identik dengan model_v3.py;
-nama aliran/kunci keluaran ('v3_full', 'p_ml_v3', dst.) dipertahankan
-dari v3 agar perbandingan v3 vs v3.1 bersih (di berkas keluaran v3.1,
-bidang-bidang bernama 'v3' memuat nilai v3.1).
+v3.1 CORRECTIONS (user-approved; based on verified external+internal
+evidence: NOT tuning on the test window):
+- K1: P1_SHARE 0.31 -> 0.295 (Puckey, 24,000+ goals 2023-24 to 2025-26,
+  cross-checked against dratings; recorded as PROVEN in ilmu-pemodelan-2.md).
+  This constant only affects period-1 markets.
+- K2: home shootout win probability shrunk Bayesianly toward
+  0.50. Raw value in our data 160/299 = 0.535 (SE +-2.9 points) -
+  too noisy to use raw. Prior: symmetric Beta centered at
+  0.50 with strength SO_PRIOR_STRENGTH = 200 equivalent games (Beta(100,100);
+  ilmu-pemodelan-2.md recommendation: "prior equivalent to ~200 SOs"). Full-data
+  posterior = (160+100)/(299+200) = 260/499 = 0.521. Reason for strength 200:
+  one season contains only ~90 SO games, so this prior demands evidence
+  from more than two seasons before the SO rate moves far from 0.50.
+  Inside the harness, the SO value is still computed expanding from past
+  games only (anti-leak protocol identical to v3): the strong prior is what
+  shrinks it on every date.
+Apart from these two constants, model_v3_1.py is identical to model_v3.py;
+stream/output-key names ('v3_full', 'p_ml_v3', etc.) are kept
+from v3 so the v3 vs v3.1 comparison is clean (in the v3.1 output file,
+fields named 'v3' hold v3.1 values).
 
-PERUBAHAN v4 (2026-11-13, perintah user "gas implementasikan" atas
-WOW siklus 9 loop belajar):
-- S1: lapisan logistik SOG di atas aliran blend (P_B): logit disesuaikan
-  oleh DUA fitur trailing-10: selisih SOG-for dan selisih SOG-against
-  (kandang - tandang), semantik persis trailing_feature siklus 2/9
-  (rata-rata 10 laga terakhir di musim yang sama; min 5 laga, selain itu
-  fallback rata-rata akhir musim sebelumnya; fitur tak tersedia -> 0).
-  Koefisien difit SEKALI di musim pengembangan (20232024+20242025) lalu
-  DIBEKUKAN; aliran v4 kemudian dikalibrasi temperature bergulir dengan
-  mesin T1 yang identik. Dasar: siklus 9: SOG-against ~2x lebih kuat
-  dari SOG-for (z=-5,49 vs +3,54 vs Elo polos); gabungan ΔLL -0,0054
-  vs Elo polos, bertahan di 6 split (rata-rata -0,0064).
-- S2: skenario totals kiper cadangan (khusus keluaran laga hari ini,
-  TIDAK menyentuh probabilitas ML): bila starter terkonfirmasi adalah
-  cadangan, lambda LAWAN +0,14 gol untuk perhitungan pasar total saja
-  (terukur siklus 9: cadangan kebobolan +0,147 kandang / +0,13 tandang;
-  total +0,164 per cadangan sesudah kontrol, t=+3,19). Headline v4
-  tidak memakai skenario ini.
-Selain S1/S2, berkas ini identik dengan model_v3_1.py; aliran v3.1
-tetap dihitung penuh sebagai pembanding (aliran 'v3_full').
+v4 CHANGES (2026-11-13, user instruction "go implement it" on
+WOW cycle 9 of the learning loop):
+- S1: logistic SOG layer on top of the blend stream (P_B): logit adjusted
+  by TWO trailing-10 features: SOG-for difference and SOG-against difference
+  (home - away), exact trailing_feature semantics from cycles 2/9
+  (mean of the last 10 games in the same season; min 5 games, otherwise
+  fallback to the previous season's final mean; unavailable feature -> 0).
+  Coefficients fit ONCE on the development seasons (20232024+20242025) then
+  FROZEN; the v4 stream is then rolling-temperature calibrated with
+  the identical T1 machinery. Basis: cycle 9: SOG-against ~2x stronger
+  than SOG-for (z=-5.49 vs +3.54 vs plain Elo); combined ΔLL -0.0054
+  vs plain Elo, holding across 6 splits (mean -0.0064).
+- S2: backup-goalie totals scenario (today's-game output only,
+  does NOT touch ML probabilities): if the confirmed starter is the
+  backup, OPPONENT lambda +0.14 goals for total-market computation only
+  (measured cycle 9: backups concede +0.147 home / +0.13 away;
+  total +0.164 per backup after controls, t=+3.19). The v4 headline
+  does not use this scenario.
+Apart from S1/S2, this file is identical to model_v3_1.py; the v3.1
+stream is still computed in full as a comparator (the 'v3_full' stream).
 
-Protokol harness identik untuk semua aliran: refit rating pada setiap
-tanggal laga memakai hanya laga bertanggal lebih awal; snapshot sv% memakai
-cutoff <= tanggal laga - 2 (menjamin laga itu sendiri tidak masuk snapshot).
+Harness protocol identical for all streams: rating refit on every
+game date using only earlier-dated games; sv% snapshot uses
+cutoff <= game date - 2 (ensuring the game itself is not in the snapshot).
 """
 
 import bisect
@@ -97,12 +97,12 @@ from scipy.stats import poisson as pois_dist
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep
 
-# Konstanta a priori (bukan hasil intip jendela uji)
-GAMMA_SV = 0.5  # regresi keberuntungan kiper (dari v2)
-M_MIN, M_MAX = 0.85, 1.18  # batas pengali sv% (dari v2)
-GAMMA_RIDGE = 25.0  # ridge ringan untuk koefisien istirahat
-P1_SHARE = 0.295  # pangsa gol periode 1 (KOREKSI v3.1 K1: 0,31 -> 0,295)
-OT_DECIDE_V2 = 0.73  # lapisan referensi v2
+# A priori constants (not peeked from the test window)
+GAMMA_SV = 0.5  # goalie luck regression (from v2)
+M_MIN, M_MAX = 0.85, 1.18  # sv% multiplier bounds (from v2)
+GAMMA_RIDGE = 25.0  # light ridge for the rest coefficients
+P1_SHARE = 0.295  # period-1 goal share (v3.1 correction K1: 0.31 -> 0.295)
+OT_DECIDE_V2 = 0.73  # v2 reference layer
 GRID_HL = [14.0, 28.0, 56.0]
 GRID_KAPPA = [5.0, 15.0, 45.0]
 GRID_PRIOR = [400.0, 800.0, 1600.0]
@@ -111,18 +111,18 @@ DEV_EVAL_START = date(2023, 11, 1)
 CAL_MIN_HIST = 200
 TEMP_GRID = np.round(np.arange(0.50, 2.501, 0.02), 2)
 PLATT_PRIOR = 10.0
-ELO_KEEP = 0.7  # retensi rating antar-musim (praktik 538)
+ELO_KEEP = 0.7  # cross-season rating retention (538 practice)
 ELO_GRID_K = [8.0, 16.0, 24.0]
 ELO_GRID_H = [25.0, 40.0, 55.0]
 RHO_GRID = [round(-0.15 + 0.01 * i, 2) for i in range(26)]  # -0.15 .. 0.10
-W_GRID = [round(0.05 * i, 2) for i in range(21)]  # bobot model 0..1
+W_GRID = [round(0.05 * i, 2) for i in range(21)]  # model weight 0..1
 SOG_LADDER = [51.5, 52.5, 53.5, 54.5, 56.5]
-GOALIE_CAP = 0.04  # batas penyesuaian kiper (poin probabilitas)
-B2B_BACKUP_BASE = 0.63  # jangkar literatur (Edgehalla, via ilmu doc)
+GOALIE_CAP = 0.04  # goalie adjustment cap (probability points)
+B2B_BACKUP_BASE = 0.63  # literature anchor (Edgehalla, via knowledge doc)
 RESTED_BACKUP_BASE = 0.37
-SO_PRIOR_STRENGTH = 200.0  # Koreksi v3.1 K2: prior Beta(100,100) utk P(kandang menang SO)
+SO_PRIOR_STRENGTH = 200.0  # v3.1 correction K2: Beta(100,100) prior for P(home wins SO)
 
-# Muat data
+# Load data
 rows = list(csv.DictReader(open(BASE + "data/games_all.csv")))
 for r in rows:
     r["dt"] = datetime.fromisoformat(r["date_utc"].replace("Z", "+00:00"))
@@ -138,9 +138,9 @@ TEAMS = sorted({r["home_abbrev"] for r in GAMES} | {r["away_abbrev"] for r in GA
 TIDX = {t: i for i, t in enumerate(TEAMS)}
 N_T = len(TEAMS)
 N = len(GAMES)
-print(f"{N} laga, {N_T} tim", flush=True)
+print(f"{N} games, {N_T} teams", flush=True)
 
-# istirahat per tim per laga (tanggal UTC; selisih tanggal - 1)
+# rest per team per game (UTC date; date difference - 1)
 last_date = {}
 for g in GAMES:
     for side in ("home_abbrev", "away_abbrev"):
@@ -172,11 +172,11 @@ DATE_GAMES = defaultdict(list)
 for i, g in enumerate(GAMES):
     DATE_GAMES[g["ord"]].append(i)
 
-# Fitur SOG trailing (S1, v4)
-# Semantik persis trailing_feature siklus 2/9: per (tim, musim) simpan
-# riwayat nilai; trailing = rata-rata `window` laga terakhir musim ini
-# bila >= min_n laga, selain itu fallback rata-rata akhir musim
-# sebelumnya; tak tersedia -> None (lapisan memakai 0).
+# Trailing SOG features (S1, v4)
+# Exact trailing_feature semantics from cycles 2/9: per (team, season) keep
+# the value history; trailing = mean of the last `window` games this season
+# if >= min_n games, otherwise fall back to the previous season's final
+# mean; unavailable -> None (the layer uses 0).
 SOG_BY_GID = {}
 for r in csv.DictReader(open(BASE + "data/team_sog_all.csv")):
     SOG_BY_GID[int(r["game_id"])] = (int(r["home_sog"]), int(r["away_sog"]))
@@ -185,14 +185,14 @@ SOG_MIN_N = 5
 
 
 def trailing_sog_features():
-    """Kembalikan (fd_for, fd_ag, trail_state) per indeks laga.
+    """Return (fd_for, fd_ag, trail_state) per game index.
 
-    fd_* = selisih rata-rata trailing kandang - tandang (atau None).
-    trail_state: fungsi (tim, musim-berjalan) -> (for, ag) untuk laga
-    mendatang, memakai keadaan sesudah semua laga di GAMES."""
+    fd_* = home - away trailing-mean difference (or None).
+    trail_state: function (team, current season) -> (for, ag) for upcoming
+    games, using the state after all games in GAMES."""
     hist_f = defaultdict(list)  # (team, season) -> [sog_for, ...]
     hist_a = defaultdict(list)  # (team, season) -> [sog_against, ...]
-    prev_f = {}  # team -> rata-rata akhir musim sebelumnya
+    prev_f = {}  # team -> previous season's final mean
     prev_a = {}
     fd_for = [None] * N
     fd_ag = [None] * N
@@ -241,7 +241,7 @@ def trailing_sog_features():
 
 FD_FOR, FD_AG, SOG_STATE = trailing_sog_features()
 print(
-    f"Fitur SOG: for tersedia {sum(v is not None for v in FD_FOR)}/{N}, "
+    f"SOG features: for available {sum(v is not None for v in FD_FOR)}/{N}, "
     f"against {sum(v is not None for v in FD_AG)}/{N}",
     flush=True,
 )
@@ -253,13 +253,13 @@ SNAP_BY_ORD = {date.fromisoformat(k).toordinal(): v for k, v in SNAP.items()}
 
 
 def snapshot_for(ord_d):
-    """Snapshot terbaru dengan cutoff <= tanggal laga - 2 (anti-bocor)."""
+    """Latest snapshot with cutoff <= game date - 2 (anti-leak)."""
     j = bisect.bisect_right(SNAP_DATES, ord_d - 2) - 1
     return SNAP_BY_ORD[SNAP_DATES[j]] if j >= 0 else None
 
 
 def mdef_from_rows(snap, prior):
-    """dict abbrev -> pengali pertahanan; juga sv liga."""
+    """dict abbrev -> defensive multiplier; also league sv."""
     if not snap:
         return {t: 1.0 for t in TEAMS}, 0.886
     tot_sa = sum(r["shotsAgainstPerGame"] * r["gamesPlayed"] for r in snap.values())
@@ -278,12 +278,12 @@ def mdef_from_rows(snap, prior):
         saves = sa - r["goalsAgainst"]
         sv_shr = (saves + lg_sv * prior) / (sa + prior)
         ga_exp = (sa / gp) * (1.0 - sv_shr)
-        ga_act = max(r["goalsAgainst"] / gp, 0.25)  # lantai anti-bagi-nol awal musim
+        ga_act = max(r["goalsAgainst"] / gp, 0.25)  # early-season anti-divide-by-zero floor
         m[t] = float(min(M_MAX, max(M_MIN, (ga_exp / ga_act) ** GAMMA_SV)))
     return m, lg_sv
 
 
-# m_def per laga per prior (dihitung sekali; snapshot per tanggal laga)
+# m_def per game per prior (computed once; snapshot per game date)
 GAME_SNAP = [snapshot_for(g["ord"]) for g in GAMES]
 MDEF = {}
 for prior in GRID_PRIOR:
@@ -298,12 +298,12 @@ for prior in GRID_PRIOR:
         mh[i] = m[g["home_abbrev"]]
         ma[i] = m[g["away_abbrev"]]
     MDEF[prior] = (mh, ma)
-print("m_def per prior selesai", flush=True)
+print("m_def per prior done", flush=True)
 
 
 # Fit rating
 def fit_model(kind, k_end, ref_ord, hl, kappa, warm):
-    """Fit dari laga [0, k_end). kind: 'plain' (v2) atau 'v3' (+kovariat istirahat)."""
+    """Fit from games [0, k_end). kind: 'plain' (v2) or 'v3' (+rest covariates)."""
     sl = slice(0, k_end)
     w = 0.5 ** ((ref_ord - ORD[sl]) / hl)
     h, a = H[sl], A[sl]
@@ -374,7 +374,7 @@ def unpack(th, kind):
 
 
 def lam_pair(th, kind, i):
-    """lambda dasar (pra-m_def) untuk laga indeks i dari parameter fit."""
+    """Base lambda (pre-m_def) for game index i from the fit parameters."""
     mu, eta, att, dfn, gam = unpack(th, kind)
     lh = mu + eta * NEU[i] + att[H[i]] - dfn[A[i]]
     la = mu + att[A[i]] - dfn[H[i]]
@@ -392,7 +392,7 @@ def rest_factor_v2(rest):
     return 1.0
 
 
-# Pasar dari matriks Poisson
+# Markets from the Poisson matrix
 KGRID = np.arange(13)
 
 
@@ -408,13 +408,13 @@ def markets(lam_h, lam_a, rho=0.0, sog_exp=None):
         M[0, 1] *= max(1 + lam_h * rho, 0.001)
         M[1, 1] *= max(1 - rho, 0.001)
     M = M / M.sum()
-    iu = np.tril_indices(13, -1)  # i>j: kandang menang (baris=kandang)
+    iu = np.tril_indices(13, -1)  # i>j: home win (row=home)
     p_hw = float(M[iu].sum())
     p_aw = float(M.T[iu].sum())
     p_dr = float(np.trace(M))
     marg_h = M.sum(axis=1)
     marg_a = M.sum(axis=0)
-    # distribusi total dihitung langsung dari matriks (valid juga pasca-DC)
+    # total distribution computed directly from the matrix (also valid after DC)
     tot = np.array([sum(M[i, t - i] for i in range(13) if 0 <= t - i < 13) for t in range(25)])
 
     def over(dist, line):
@@ -458,9 +458,9 @@ def ml_v2_layer(mk):
     return p_ml_h
 
 
-# Lapisan OT/SO empiris (T2)
+# Empirical OT/SO layer (T2)
 class OTLayer:
-    """Fit expanding dari laga seri lampau: (d, ended_in, home_ml_win)."""
+    """Expanding fit from past tied games: (d, ended_in, home_ml_win)."""
 
     def __init__(self):
         self.recs = []
@@ -546,12 +546,12 @@ def logloss_bin(p, y):
     return -math.log(p if y else 1 - p)
 
 
-# indeks laga evaluasi pengembangan
+# development evaluation game indices
 DEV_IDX = [i for i, g in enumerate(GAMES) if g["season"] in DEV_SEASONS]
 DEV_EVAL_IDX = [i for i in DEV_IDX if GAMES[i]["d"] >= DEV_EVAL_START]
 TEST_IDX = [i for i, g in enumerate(GAMES) if g["season"] not in DEV_SEASONS]
 
-# pilih parameter Elo dari jendela pengembangan saja
+# select Elo parameters from the development window only
 elo_choice = None
 for K in ELO_GRID_K:
     for HADV in ELO_GRID_H:
@@ -562,13 +562,13 @@ for K in ELO_GRID_K:
             elo_choice = (ll, K, HADV)
 _, ELO_K, ELO_H = elo_choice
 P_ELO, ELO_R_FINAL = elo_run(ELO_K, ELO_H)
-print(f"Elo terpilih: K={ELO_K}, HADV={ELO_H}", flush=True)
+print(f"Elo selected: K={ELO_K}, HADV={ELO_H}", flush=True)
 
 
-# Driver walk-forward untuk satu konfigurasi rating
+# Walk-forward driver for one rating configuration
 def wf_lambdas(kind, hl, kappa, date_ords):
-    """Untuk setiap tanggal di date_ords: fit dari laga sebelumnya, kembalikan
-    dict idx_laga -> (lam_h, lam_a) DASAR (pra-m_def, pra-lapisan)."""
+    """For each date in date_ords: fit from earlier games, return
+    dict game_idx -> BASE (lam_h, lam_a) (pre-m_def, pre-layer)."""
     out = {}
     warm = None
     k_end = 0
@@ -585,8 +585,8 @@ def wf_lambdas(kind, hl, kappa, date_ords):
 DEV_DATES = sorted({GAMES[i]["ord"] for i in DEV_IDX})
 ALL_DATES = DATES
 
-# T5: grid di jendela pengembangan
-print("T5 grid (pengembangan)", flush=True)
+# T5: grid on the development window
+print("T5 grid (development)", flush=True)
 grid_results = []
 lam_cache = {}
 for hl in GRID_HL:
@@ -621,13 +621,13 @@ for hl in GRID_HL:
 best = min(grid_results, key=lambda r: r["ll_ml_dev"])
 HL_STAR, KAPPA_STAR, PRIOR_STAR = best["half_life"], best["kappa"], best["prior"]
 print(
-    f"T5 terpilih: half-life={HL_STAR}, kappa={KAPPA_STAR}, prior={PRIOR_STAR} "
+    f"T5 selected: half-life={HL_STAR}, kappa={KAPPA_STAR}, prior={PRIOR_STAR} "
     f"(LL ML dev {best['ll_ml_dev']:.4f})",
     flush=True,
 )
 
-# T6: uji Dixon-Coles di pengembangan
-print("T6 Dixon-Coles (pengembangan)", flush=True)
+# T6: Dixon-Coles test on development
+print("T6 Dixon-Coles (development)", flush=True)
 lams_star_dev = lam_cache[(HL_STAR, KAPPA_STAR)]
 mh_s, ma_s = MDEF[PRIOR_STAR]
 rho_rows = []
@@ -649,14 +649,14 @@ base_rho = next(r for r in valid_rho if r["rho"] == 0.0)
 best_rho = min(valid_rho, key=lambda r: r["ll_reg_dev"])
 RHO = best_rho["rho"] if best_rho["ll_reg_dev"] < base_rho["ll_reg_dev"] else 0.0
 print(
-    f"T6: LL reg rho=0: {base_rho['ll_reg_dev']:.4f}; terbaik rho="
-    f"{best_rho['rho']} ({best_rho['ll_reg_dev']:.4f}) -> RHO dipakai = {RHO}",
+    f"T6: LL reg rho=0: {base_rho['ll_reg_dev']:.4f}; best rho="
+    f"{best_rho['rho']} ({best_rho['ll_reg_dev']:.4f}) -> RHO used = {RHO}",
     flush=True,
 )
 
 
-# Aliran v2 (resep beku) di semua tanggal
-print("aliran v2 (walk-forward penuh)", flush=True)
+# v2 stream (frozen recipe) on all dates
+print("v2 stream (full walk-forward)", flush=True)
 lam_v2 = wf_lambdas("plain", 28.0, 15.0, ALL_DATES)
 mh2, ma2 = MDEF[800.0]
 P_V2 = {}
@@ -666,8 +666,8 @@ for i, g in enumerate(GAMES):
     mk = markets(lh, la)
     P_V2[i] = (ml_v2_layer(mk), (mk["p_reg_h"], mk["p_draw"], mk["p_reg_a"]))
 
-# Aliran v3 basis (konstanta terpilih + T2 + T6)
-print("aliran v3.1 basis (walk-forward penuh)", flush=True)
+# v3 base stream (selected constants + T2 + T6)
+print("v3.1 base stream (full walk-forward)", flush=True)
 lam_v3 = wf_lambdas("v3", HL_STAR, KAPPA_STAR, ALL_DATES)
 mh3, ma3 = MDEF[PRIOR_STAR]
 layer = OTLayer()
@@ -689,10 +689,10 @@ for dord in ALL_DATES:
         if GAMES[i]["reg"] == 1:
             layer.observe(P_A[i][2], GAMES[i]["ended_in"], GAMES[i]["ml_h"])
 LAYER_FINAL = layer.fit_params()
-print(f"Lapisan OT final: {LAYER_FINAL}", flush=True)
+print(f"Final OT layer: {LAYER_FINAL}", flush=True)
 
 
-# T7: bobot blend dipilih di pengembangan
+# T7: blend weight selected on development
 def blend_p(pa, pe, w):
     la_ = w * math.log(pa) + (1 - w) * math.log(pe)
     lb_ = w * math.log(1 - pa) + (1 - w) * math.log(1 - pe)
@@ -712,16 +712,16 @@ for w in W_GRID:
     w_rows.append({"w_model": w, "ll_ml_dev": float(ll)})
 W_STAR = min(w_rows, key=lambda r: r["ll_ml_dev"])["w_model"]
 print(
-    f"T7: bobot model terpilih w={W_STAR} "
+    f"T7: selected model weight w={W_STAR} "
     f"(LL dev {min(w_rows, key=lambda r: r['ll_ml_dev'])['ll_ml_dev']:.4f})",
     flush=True,
 )
 P_B = {i: blend_p(P_A[i][0], float(P_ELO[i]), W_STAR) for i in range(N)}
 
 
-# S1: lapisan SOG di atas blend (v4)
+# S1: SOG layer on top of the blend (v4)
 def irls_logit(X, y, iters=50):
-    """Regresi logistik IRLS. X termasuk kolom intersep. -> (beta, se)."""
+    """IRLS logistic regression. X includes the intercept column. -> (beta, se)."""
     X = np.array(X, float)
     y = np.array(y, float)
     beta = np.zeros(X.shape[1])
@@ -770,7 +770,7 @@ SOG_LAYER = {
     "z_ag": float(SOG_BETA[3] / SOG_SE[3]),
 }
 print(
-    f"S1 lapisan SOG (fit dev n={SOG_LAYER['n_fit']}): "
+    f"S1 SOG layer (dev fit n={SOG_LAYER['n_fit']}): "
     f"a={SOG_LAYER['a_logit']:.3f} b_for={SOG_LAYER['b_for']:+.4f} "
     f"(z={SOG_LAYER['z_for']:+.2f}) b_ag={SOG_LAYER['b_ag']:+.4f} "
     f"(z={SOG_LAYER['z_ag']:+.2f})",
@@ -791,7 +791,7 @@ def sog_adjust(p_blend, fd_for, fd_ag):
 P_C = {i: sog_adjust(P_B[i], FD_FOR[i], FD_AG[i]) for i in range(N)}
 
 
-# T1: kalibrasi bergulir
+# T1: rolling calibration
 def fit_temperature(p_arr, y_arr):
     if len(p_arr) < CAL_MIN_HIST:
         return 1.0
@@ -815,7 +815,7 @@ def apply_temperature(p, T):
 
 
 def platt_fit(P, yidx):
-    """One-vs-rest Platt pada logit p per kelas + normalisasi. Prior ke identitas."""
+    """One-vs-rest Platt on per-class logit p + normalization. Prior toward identity."""
     n = len(P)
     if n < CAL_MIN_HIST:
         return np.ones(3), np.zeros(3)
@@ -900,10 +900,10 @@ for dord in ALL_DATES:
         hist["B_ml_y"].append(GAMES[i]["ml_h"])
         hist["C_ml_p"].append(P_C[i])
         hist["C_ml_y"].append(GAMES[i]["ml_h"])
-print("Kalibrasi bergulir selesai", flush=True)
+print("Rolling calibration done", flush=True)
 
 
-# Metrik
+# Metrics
 def metrics(idxs, get):
     ll_ml = br_ml = ll_rg = br_rg = pw = 0.0
     wrong70 = 0
@@ -951,7 +951,7 @@ for wn, mm in METRICS.items():
     for sn, m in mm.items():
         print(
             f"{wn} {sn}: LL ML {m['logloss_ml']:.4f} Brier {m['brier_ml']:.4f} "
-            f"LL reg {m['logloss_reg']:.4f} salah>=70%: {m['wrong70']}",
+            f"LL reg {m['logloss_reg']:.4f} wrong>=70%: {m['wrong70']}",
             flush=True,
         )
 
@@ -959,15 +959,15 @@ VERDICT_ADOPT = (
     METRICS["test_all"]["v3_full"]["logloss_ml"] < METRICS["test_all"]["v2"]["logloss_ml"]
 )
 print(
-    f"VONIS internal: v3.1-full "
-    f"{'LEBIH BAIK dari' if VERDICT_ADOPT else 'TIDAK lebih baik dari'} v2 "
-    f"(LL ML uji v3.1 {METRICS['test_all']['v3_full']['logloss_ml']:.4f} vs "
+    f"VERDICT internal: v3.1-full "
+    f"{'BETTER than' if VERDICT_ADOPT else 'NOT better than'} v2 "
+    f"(test ML LL v3.1 {METRICS['test_all']['v3_full']['logloss_ml']:.4f} vs "
     f"v2 {METRICS['test_all']['v2']['logloss_ml']:.4f})",
     flush=True,
 )
 
-# Vonis v4 vs v3.1 (gerbang pra-terdaftar): adopsi bila LL ML uji gabungan
-# membaik DAN musim tersegel 2025-26 tidak memburuk > +0,002.
+# v4 vs v3.1 verdict (pre-registered gate): adopt if combined test ML LL
+# improves AND the sealed 2025-26 season does not worsen by > +0.002.
 _d_all = METRICS["test_all"]["v4"]["logloss_ml"] - METRICS["test_all"]["v3_full"]["logloss_ml"]
 _d_seal = (
     METRICS["test_20252026"]["v4"]["logloss_ml"] - METRICS["test_20252026"]["v3_full"]["logloss_ml"]
@@ -977,15 +977,15 @@ _d_2627 = (
 )
 VERDICT_V4 = bool(_d_all < 0 and _d_seal <= 0.002)
 print(
-    f"VONIS v4 vs v3.1: ΔLL ML gabungan {_d_all:+.4f} | tersegel "
+    f"VERDICT v4 vs v3.1: combined ΔML LL {_d_all:+.4f} | sealed "
     f"{_d_seal:+.4f} | 2026-27 {_d_2627:+.4f} -> "
-    f"{'ADOPSI' if VERDICT_V4 else 'TIDAK ADOPSI'}",
+    f"{'ADOPT' if VERDICT_V4 else 'DO NOT ADOPT'}",
     flush=True,
 )
 
 
-# Penerapan: laga hari ini (Selasa 15 Des 2026 WIB, tanggal US 14 Des)
-print("laga hari ini", flush=True)
+# Application: today's games (Tuesday 15 Dec 2026 WIB, US date 14 Dec)
+print("today's games", flush=True)
 V2OUT = json.load(open(BASE + "model_v2_out.json"))
 TARGETS = [(t["away"], t["home"], t["utc"], t["id"]) for t in V2OUT["today"]]
 V2_TODAY = {(t["away"], t["home"]): t for t in V2OUT["today"]}
@@ -1000,7 +1000,7 @@ for g in GAMES:
     last_ord[g["home_abbrev"]] = g["ord"]
     last_ord[g["away_abbrev"]] = g["ord"]
 
-# kalibrasi final dari seluruh riwayat harness
+# final calibration from the full harness history
 TEMP_A_F = fit_temperature(hist["A_ml_p"], hist["A_ml_y"])
 TEMP_B_F = fit_temperature(hist["B_ml_p"], hist["B_ml_y"])
 TEMP_C_F = fit_temperature(hist["C_ml_p"], hist["C_ml_y"])
@@ -1013,7 +1013,7 @@ CAL_FINAL = {
     "platt_A_b": PLATT_A_F[1],
 }
 
-# Komponen kiper (T3)
+# Goalie component (T3)
 CLUB = json.load(open(BASE + "club_stats_raw.json"))
 _g_tot_sa = sum(x["shotsAgainst"] for c in CLUB.values() for x in c["goalies"])
 _g_tot_sv = sum(x["saves"] for c in CLUB.values() for x in c["goalies"])
@@ -1051,8 +1051,8 @@ BSHARE_LG = float(np.median([p["bshare"] for p in GPROF.values()]))
 
 
 def goalie_delta(team, is_b2b):
-    """(delta gol untuk LAWAN, info): campuran starter malam ini vs yang
-    sudah tercermin rata-rata pada situasi istirahat yang sama."""
+    """(goal delta for the OPPONENT, info): tonight's starter mix vs what
+    is already reflected on average in the same rest situation."""
     p = GPROF[team]
     base_b = B2B_BACKUP_BASE if is_b2b else RESTED_BACKUP_BASE
     p_b_tonight = min(0.97, max(0.05, base_b + (p["bshare"] - BSHARE_LG)))
@@ -1088,20 +1088,20 @@ def today_final(lh, la, home, away):
 
 def recommend(mk, p_ml_h, home, away):
     cands = [
-        (f"Moneyline {home} (termasuk OT/SO)", "ML", p_ml_h),
-        (f"Moneyline {away} (termasuk OT/SO)", "ML", 1 - p_ml_h),
-        ("Total gol Over 5,5", "TOT", mk["o55"]),
-        ("Total gol Under 5,5", "TOT", 1 - mk["o55"]),
-        ("Total gol Over 6,5", "TOT", mk["o65"]),
-        ("Total gol Under 6,5", "TOT", 1 - mk["o65"]),
-        ("BTTS Ya", "BTTS", mk["btts"]),
-        ("BTTS Tidak", "BTTS", 1 - mk["btts"]),
-        ("Periode 1 Over 1,5", "P1", mk["p1_o15"]),
-        ("Periode 1 Under 1,5", "P1", 1 - mk["p1_o15"]),
-        (f"Total tim {home} Over 2,5", "TT", mk["tt_h_o25"]),
-        (f"Total tim {home} Under 3,5", "TT", 1 - mk["tt_h_o35"]),
-        (f"Total tim {away} Over 2,5", "TT", mk["tt_a_o25"]),
-        (f"Total tim {away} Under 3,5", "TT", 1 - mk["tt_a_o35"]),
+        (f"Moneyline {home} (incl. OT/SO)", "ML", p_ml_h),
+        (f"Moneyline {away} (incl. OT/SO)", "ML", 1 - p_ml_h),
+        ("Total goals Over 5.5", "TOT", mk["o55"]),
+        ("Total goals Under 5.5", "TOT", 1 - mk["o55"]),
+        ("Total goals Over 6.5", "TOT", mk["o65"]),
+        ("Total goals Under 6.5", "TOT", 1 - mk["o65"]),
+        ("BTTS Yes", "BTTS", mk["btts"]),
+        ("BTTS No", "BTTS", 1 - mk["btts"]),
+        ("Period 1 Over 1.5", "P1", mk["p1_o15"]),
+        ("Period 1 Under 1.5", "P1", 1 - mk["p1_o15"]),
+        (f"Team total {home} Over 2.5", "TT", mk["tt_h_o25"]),
+        (f"Team total {home} Under 3.5", "TT", 1 - mk["tt_h_o35"]),
+        (f"Team total {away} Over 2.5", "TT", mk["tt_a_o25"]),
+        (f"Team total {away} Under 3.5", "TT", 1 - mk["tt_a_o35"]),
     ]
     pool = [c for c in cands if c[2] <= 0.78]
     strong = [c for c in pool if c[2] >= 0.55]
@@ -1145,10 +1145,10 @@ for aw, hm, utc, gid in TARGETS:
         )
         * m_today[hm]
     )
-    # T3: penyesuaian kiper (dibatasi +-4 poin pada probabilitas ML final)
+    # T3: goalie adjustment (capped at +-4 points on final ML probability)
     dg_h, info_h = goalie_delta(
         hm, rest_h == 0
-    )  # gol yang dicegah/ditambah kiper kandang -> mengubah la
+    )  # goals prevented/added by the home goalie -> changes la
     dg_a, info_a = goalie_delta(aw, rest_a == 0)
     la_adj = max(la - dg_h, 0.3)
     lh_adj = max(lh - dg_a, 0.3)
@@ -1170,15 +1170,15 @@ for aw, hm, utc, gid in TARGETS:
         la_adj = math.exp(math.log(la) + s_used * (math.log(la_adj) - math.log(la)))
         adj_fin = today_final(lh_adj, la_adj, hm, aw)
     mk, p_a, p_blend, p_ml, reg_cal = adj_fin
-    # S1 (v4): lapisan SOG dgn fitur trailing keadaan akhir data + temp_C
+    # S1 (v4): SOG layer with end-of-data trailing features + temp_C
     _tf_h, _ta_h = SOG_STATE(hm, "20262027")
     _tf_a, _ta_a = SOG_STATE(aw, "20262027")
     fd_for_t = None if (_tf_h is None or _tf_a is None) else _tf_h - _tf_a
     fd_ag_t = None if (_ta_h is None or _ta_a is None) else _ta_h - _ta_a
     p_ml_v4 = apply_temperature(sog_adjust(p_blend, fd_for_t, fd_ag_t), TEMP_C_F)
-    # S2 (v4): skenario totals kiper cadangan: hanya pasar total; lambda
-    # lawan +0,14 bila starter tim itu cadangan terkonfirmasi (skenario,
-    # bukan headline).
+    # S2 (v4): backup-goalie totals scenario: total markets only; opponent
+    # lambda +0.14 if that team's starter is a confirmed backup (scenario,
+    # not the headline).
     BACKUP_LAM = 0.14
     tot_scen = {}
     for _nm, _dlh, _dla in (
@@ -1256,7 +1256,7 @@ for aw, hm, utc, gid in TARGETS:
     )
 
 
-# Simpan
+# Save
 def conv(o):
     if isinstance(o, (np.floating, np.integer)):
         return float(o)
@@ -1273,7 +1273,7 @@ SO_N_FULL = sum(1 for g in GAMES if g["ended_in"] == "SO")
 SO_HW_FULL = sum(1 for g in GAMES if g["ended_in"] == "SO" and g["ml_h"])
 SO_POST_FULL = (SO_HW_FULL + SO_PRIOR_STRENGTH / 2.0) / (SO_N_FULL + SO_PRIOR_STRENGTH)
 print(
-    f"Lapisan SO data penuh: {SO_HW_FULL}/{SO_N_FULL} mentah "
+    f"Full-data SO layer: {SO_HW_FULL}/{SO_N_FULL} raw "
     f"{SO_HW_FULL / SO_N_FULL:.4f} -> posterior {SO_POST_FULL:.4f}",
     flush=True,
 )
